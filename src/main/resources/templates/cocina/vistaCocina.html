@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{modulos/operacion :: head('Monitor de cocina')}"></head>
+<body>
+<header th:replace="~{modulos/operacion :: barra}"></header>
+<main class="wrap">
+  <h1>Monitor de cocina</h1>
+  <p>Revisá los platos, las indicaciones y el estado de cada comanda.</p>
+  <a class="button secondary" th:href="@{/cocina}">Actualizar comandas</a>
+  <th:block th:replace="~{modulos/operacion :: alertas}"></th:block>
+
+  <section aria-labelledby="activas">
+    <h2 id="activas">Comandas activas</h2>
+    <p th:if="${#lists.isEmpty(comandas)}">No hay comandas pendientes ni en preparación.</p>
+    <div class="grid">
+      <article class="card" th:each="pedido : ${comandas}">
+        <th:block th:replace="~{:: detalle(${pedido})}"></th:block>
+        <p th:text="${pedido.estado.name() == 'PENDIENTE' ? 'Pendiente' : 'En preparación'}"></p>
+        <form th:if="${pedido.estado.name() == 'PENDIENTE'}" method="post"
+              th:action="@{/cocina/comandas/{id}/iniciar(id=${pedido.idPedido})}">
+          <button type="submit">Iniciar preparación</button>
+        </form>
+        <form th:if="${pedido.estado.name() == 'EN_PREPARACION'}" method="post"
+              th:action="@{/cocina/comandas/{id}/listo(id=${pedido.idPedido})}">
+          <button type="submit">Marcar listo para servir</button>
+        </form>
+      </article>
+    </div>
+  </section>
+  <section aria-labelledby="listas">
+    <h2 id="listas">Listas para servir</h2>
+    <p th:if="${#lists.isEmpty(comandasListas)}">No hay comandas listas para despachar.</p>
+    <div class="grid">
+      <article class="card" th:each="pedido : ${comandasListas}">
+        <th:block th:replace="~{:: detalle(${pedido})}"></th:block>
+        <p>Listo para servir</p>
+        <form method="post" th:action="@{/cocina/comandas/{id}/por-cobrar(id=${pedido.idPedido})}">
+          <button type="submit">Pasar a por cobrar</button>
+        </form>
+      </article>
+    </div>
+  </section>
+  <section aria-labelledby="anulaciones">
+    <h2 id="anulaciones">Anulaciones recientes</h2>
+    <p th:if="${#lists.isEmpty(anulaciones)}">Sin anulaciones recientes.</p>
+    <ul th:unless="${#lists.isEmpty(anulaciones)}">
+      <li th:each="a : ${anulaciones}">
+        <strong th:text="|Mesa ${a.detallePedido.pedido.mesa.numero} · ${a.cantidad} × ${a.detallePedido.plato.nombre}|"></strong>
+        <span th:text="${a.motivo}"></span>
+      </li>
+    </ul>
+  </section>
+  <section aria-labelledby="disponibilidad">
+    <h2 id="disponibilidad">Disponibilidad de platos</h2>
+    <p th:if="${#lists.isEmpty(platos)}">No hay platos activos.</p>
+    <div class="grid">
+      <article class="card" th:each="plato : ${platos}">
+        <h3 th:text="${plato.nombre}"></h3>
+        <p th:text="${plato.disponible ? 'Disponible' : 'Agotado'}"></p>
+        <form method="post" th:action="@{/cocina/platos/{id}/disponibilidad(id=${plato.idPlato})}">
+          <input type="hidden" name="disponible" th:value="${!plato.disponible}">
+          <button class="secondary" type="submit" th:text="${plato.disponible ? 'Marcar agotado' : 'Marcar disponible'}"></button>
+        </form>
+      </article>
+    </div>
+  </section>
+</main>
+<template th:remove="all">
+  <th:block th:fragment="detalle(pedido)">
+    <h3 th:text="|${pedido.numeroPedido} · Mesa ${pedido.mesa.numero}|"></h3>
+    <time th:datetime="${pedido.fechaHoraRegistro}" th:text="${#temporals.format(pedido.fechaHoraRegistro, 'dd/MM HH:mm')}"></time>
+    <ul>
+      <li th:each="linea : ${pedido.detalles}" th:if="${linea.cantidadVigente > 0}">
+        <strong th:text="|${linea.cantidadVigente} × ${linea.plato.nombre}|"></strong>
+        <span th:if="${linea.indicaciones}" th:text="${linea.indicaciones}"></span>
+      </li>
+    </ul>
+  </th:block>
+</template>
+</body>
+</html>

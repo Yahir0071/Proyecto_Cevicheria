@@ -1,0 +1,48 @@
+:root {
+  color-scheme: light;
+  font-family: system-ui, sans-serif;
+  color: #162e38;
+  background: #edf4f4;
+  line-height: 1.5;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+a { color: #065653; }
+.wrap { width: min(100% - 2rem, 74rem); margin-inline: auto; }
+.topbar { background: #0b343d; color: white; }
+.topbar a { color: white; }
+.toolbar, nav, .actions { display: flex; gap: .75rem; align-items: center; flex-wrap: wrap; }
+.toolbar { padding-block: .65rem; justify-content: space-between; }
+main { padding-block: 1.5rem 3rem; }
+h1, h2, h3, h4 { line-height: 1.2; }
+h1 { margin: 0; }
+section { margin-block: 1.25rem; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 1rem; }
+.card, fieldset { min-inline-size: 0; background: white; border: 1px solid #819ba0; border-radius: .6rem; padding: 1rem; overflow-wrap: anywhere; }
+.card > :first-child { margin-block-start: 0; }
+.notice { border-inline-start: .3rem solid; padding: .75rem; background: white; }
+.success { border-color: #14764c; }
+.error { border-color: #a52b26; }
+button, input, textarea, select { font: inherit; }
+button, .button { display: inline-flex; align-items: center; min-block-size: 3rem; padding: .5rem .8rem; border: 1px solid #065653; border-radius: .35rem; background: #065653; color: white; text-decoration: none; cursor: pointer; }
+.secondary { background: white; color: #065653; }
+:focus-visible { outline: 3px solid #bb5200; outline-offset: 3px; }
+.field { display: grid; gap: .25rem; margin-block: .75rem; }
+.field :is(input, textarea, select) { width: 100%; min-block-size: 3rem; padding: .45rem; border: 1px solid #627b80; border-radius: .3rem; }
+.options { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; }
+.options label { display: inline-flex; align-items: center; min-block-size: 3rem; }
+.options input { accent-color: #065653; }
+.scroll { overflow: auto; }
+table { width: 100%; border-collapse: collapse; }
+caption { text-align: start; font-weight: 700; }
+th, td { text-align: start; vertical-align: top; padding: .5rem; border-block-end: 1px solid #bdccce; }
+.money { text-align: end; white-space: nowrap; }
+.total { font-size: 1.25rem; font-weight: 700; }
+summary { padding-block: .5rem; cursor: pointer; }
+@media print {
+  :root, body { background: white; color: black; }
+  .topbar, .no-print { display: none; }
+  main.wrap { width: 100%; padding: 0; }
+  .card { border: 0; padding: 0; }
+  .scroll { overflow: visible; }
+}

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:fragment="head(titulo)">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title th:text="|${titulo} · El Velero Viejo|">El Velero Viejo</title>
+  <link rel="stylesheet" th:href="@{/css/modulos-operativos.css}">
+</head>
+<body>
+<header th:fragment="barra" class="topbar">
+  <div class="wrap toolbar">
+    <strong>El Velero Viejo</strong>
+    <nav th:if="${session.usuarioRol == 'ADMINISTRADOR'}" aria-label="Módulos">
+      <a th:href="@{/cocina}">Cocina</a>
+      <a th:href="@{/caja}">Caja</a>
+      <a th:href="@{/admin/carta}">Carta</a>
+    </nav>
+    <form method="post" th:action="@{/auth/logout}">
+      <button class="secondary" type="submit">Cerrar sesión</button>
+    </form>
+  </div>
+</header>
+<th:block th:fragment="alertas">
+  <p class="notice success" role="status" th:if="${mensajeExito}" th:text="${mensajeExito}"></p>
+  <p class="notice error" role="alert" th:if="${mensajeError}" th:text="${mensajeError}"></p>
+</th:block>
+</body>
+</html>
