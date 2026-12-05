@@ -17,9 +17,13 @@ public interface IPedidoService {
 
     Mesa abrirMesa(Long idMesa);
 
+    Mesa liberarMesaSiVacia(Long idMesa);
+
     Pedido registrarComanda(RegistrarPedidoRequest request, Long idMesero);
 
     List<Pedido> listarPedidosActivosDeMesa(Long idMesa);
+
+    Pedido marcarPorCobrar(Long idPedido);
 
     Pedido anularPedidoTotal(Long idPedido, String motivo, Long idMesero);
 

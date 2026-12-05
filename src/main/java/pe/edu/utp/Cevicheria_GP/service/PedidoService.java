@@ -17,6 +17,7 @@ import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 
 /**
  * Implementación de IPedidoService (CUS-02, CUS-03, CUS-04, CUS-05 y CUS-11).
@@ -73,11 +74,52 @@ public class PedidoService implements IPedidoService {
         return mesa;
     }
 
+    /**
+     * Excepción E2 de CUS-03: permite descartar/liberar una mesa recién ocupada que aún no tiene pedidos vigentes.
+     */
+    @Override
+    @Transactional
+    public Mesa liberarMesaSiVacia(Long idMesa) {
+        Mesa mesa = mesaRepository.findById(idMesa)
+                .orElseThrow(() -> new ReglaNegocioException("La mesa seleccionada no existe."));
+
+        List<Pedido> activos = pedidoRepository.findByMesaIdMesaAndEstadoInOrderByFechaHoraRegistroDesc(idMesa, ESTADOS_ACTIVOS);
+        if (!activos.isEmpty()) {
+            throw new ReglaNegocioException(
+                    "No se puede liberar la mesa " + mesa.getNumero()
+                            + " porque tiene pedidos activos. Debe anularlos o cobrarlos primero.");
+        }
+
+        cuentaRepository.findFirstByMesaIdMesaAndEstadoOrderByFechaHoraAperturaDesc(idMesa, EstadoCuenta.ABIERTA)
+                .ifPresent(cuenta -> {
+                    cuenta.setEstado(EstadoCuenta.ANULADA);
+                    cuentaRepository.save(cuenta);
+                });
+
+        mesa.setEstado(EstadoMesa.DISPONIBLE);
+        return mesaRepository.save(mesa);
+    }
+
     @Override
     @Transactional
     public Pedido registrarComanda(RegistrarPedidoRequest request, Long idMesero) {
-        if (request == null || request.getItems() == null || request.getItems().isEmpty()) {
+        if (request == null || request.getItems() == null) {
             throw new ReglaNegocioException("La comanda debe contener al menos un plato.");
+        }
+
+        // Permitir formularios que envían platos con cantidad 0/vacía, rechazando negativos
+        for (ItemPedidoRequest item : request.getItems()) {
+            if (item != null && item.getCantidad() != null && item.getCantidad() < 0) {
+                throw new ReglaNegocioException("La cantidad de un plato no puede ser negativa.");
+            }
+        }
+
+        List<ItemPedidoRequest> itemsValidos = request.getItems().stream()
+                .filter(i -> i != null && i.getIdPlato() != null && i.getCantidad() != null && i.getCantidad() > 0)
+                .toList();
+
+        if (itemsValidos.isEmpty()) {
+            throw new ReglaNegocioException("Debe seleccionar al menos un plato con cantidad mayor a cero.");
         }
 
         Mesa mesa = abrirMesa(request.getIdMesa());
@@ -89,21 +131,20 @@ public class PedidoService implements IPedidoService {
                 .findFirstByMesaIdMesaAndEstadoOrderByFechaHoraAperturaDesc(mesa.getIdMesa(), EstadoCuenta.ABIERTA)
                 .orElseThrow(() -> new ReglaNegocioException("No se encontró una cuenta abierta para la mesa."));
 
-        // CUS-04: Verificar disponibilidad de todos los platos antes de persistir
+        // Correlativo temporal único antes de asignar el correlativo basado en la secuencia IDENTITY de BD
+        String numeroTemporal = "TMP-" + UUID.randomUUID().toString().substring(0, 12).toUpperCase();
+
         Pedido pedido = Pedido.builder()
                 .mesa(mesa)
                 .mesero(mesero)
                 .cuenta(cuenta)
-                .numeroPedido(generarNumeroPedido())
+                .numeroPedido(numeroTemporal)
                 .fechaHoraRegistro(OffsetDateTime.now())
                 .estado(EstadoPedido.EN_PREPARACION)
                 .build();
 
-        for (ItemPedidoRequest item : request.getItems()) {
-            if (item.getCantidad() == null || item.getCantidad() <= 0) {
-                throw new ReglaNegocioException("La cantidad de cada plato debe ser mayor a cero.");
-            }
-
+        // CUS-04: Verificar disponibilidad de todos los platos antes de persistir
+        for (ItemPedidoRequest item : itemsValidos) {
             Plato plato = platoRepository.findById(item.getIdPlato())
                     .orElseThrow(() -> new ReglaNegocioException("Uno de los platos seleccionados no existe."));
 
@@ -118,21 +159,47 @@ public class PedidoService implements IPedidoService {
                     .plato(plato)
                     .cantidad(item.getCantidad())
                     .precioUnitario(plato.getPrecioActual())
-                    .indicaciones(item.getIndicaciones() != null ? item.getIndicaciones().trim() : null)
+                    .indicaciones(item.getIndicaciones() != null && !item.getIndicaciones().isBlank()
+                            ? item.getIndicaciones().trim()
+                            : null)
                     .estadoPreparacion(EstadoPreparacion.EN_PREPARACION)
                     .build();
 
             pedido.agregarDetalle(detalle);
         }
 
-        // Persistencia atómica cabecera + detalles en cascada (CUS-03 y CUS-05)
-        return pedidoRepository.save(pedido);
+        // Persistencia atómica cabecera + detalles en cascada; correlativo sin colisiones basado en idPedido
+        Pedido guardado = pedidoRepository.saveAndFlush(pedido);
+        guardado.setNumeroPedido(String.format("PED-%04d", guardado.getIdPedido()));
+        return pedidoRepository.save(guardado);
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<Pedido> listarPedidosActivosDeMesa(Long idMesa) {
-        return pedidoRepository.findByMesaIdMesaAndEstadoInOrderByFechaHoraRegistroDesc(idMesa, ESTADOS_ACTIVOS);
+        List<Pedido> pedidos = pedidoRepository.findByMesaYEstadosConDetalles(idMesa, ESTADOS_ACTIVOS);
+        // Inicializar anulaciones dentro de la transacción para evitar LazyInitializationException en Thymeleaf
+        for (Pedido p : pedidos) {
+            for (DetallePedido d : p.getDetalles()) {
+                d.getAnulaciones().size();
+            }
+        }
+        return pedidos;
+    }
+
+    @Override
+    @Transactional
+    public Pedido marcarPorCobrar(Long idPedido) {
+        Pedido pedido = pedidoRepository.findById(idPedido)
+                .orElseThrow(() -> new ReglaNegocioException("El pedido indicado no existe."));
+
+        if (!EstadoPedido.LISTO_PARA_SERVIR.equals(pedido.getEstado())) {
+            throw new ReglaNegocioException(
+                    "Solo los pedidos en estado LISTO_PARA_SERVIR pueden pasar a POR_COBRAR.");
+        }
+
+        pedido.setEstado(EstadoPedido.POR_COBRAR);
+        return pedidoRepository.save(pedido);
     }
 
     @Override
@@ -159,13 +226,14 @@ public class PedidoService implements IPedidoService {
         for (DetallePedido detalle : detalles) {
             int vigente = detalle.getCantidadVigente();
             if (vigente > 0) {
-                anulacionRepository.save(Anulacion.builder()
+                Anulacion anulacion = anulacionRepository.save(Anulacion.builder()
                         .detallePedido(detalle)
                         .mesero(mesero)
                         .fechaHora(OffsetDateTime.now())
                         .cantidad(vigente)
                         .motivo(motivo.trim())
                         .build());
+                detalle.getAnulaciones().add(anulacion);
             }
             detalle.setEstadoPreparacion(EstadoPreparacion.ANULADO);
             detallePedidoRepository.save(detalle);
@@ -185,7 +253,7 @@ public class PedidoService implements IPedidoService {
             throw new ReglaNegocioException("La cantidad a anular debe ser mayor a cero.");
         }
         if (motivo == null || motivo.isBlank()) {
-            throw new ReglaNegocioException("Debe ingresar el motivo de la anulación.");
+            throw new ReglaNegocioException("Debe ingresar el motivo y justificación de la anulación.");
         }
 
         DetallePedido detalle = detallePedidoRepository.findById(idDetallePedido)
@@ -215,12 +283,14 @@ public class PedidoService implements IPedidoService {
                 .motivo(motivo.trim())
                 .build());
 
+        // Mantener sincronizada la colección en memoria dentro de la misma transacción
+        detalle.getAnulaciones().add(anulacion);
+
         if (cantidadAnular == vigente) {
             detalle.setEstadoPreparacion(EstadoPreparacion.ANULADO);
             detallePedidoRepository.save(detalle);
         }
 
-        // Si todos los detalles del pedido quedaron anulados, marcar pedido como ANULADO
         List<DetallePedido> todos = detallePedidoRepository.findByPedidoIdPedido(pedido.getIdPedido());
         boolean todosAnulados = todos.stream()
                 .allMatch(d -> EstadoPreparacion.ANULADO.equals(d.getEstadoPreparacion()));
@@ -246,11 +316,5 @@ public class PedidoService implements IPedidoService {
             mesa.setEstado(EstadoMesa.DISPONIBLE);
             mesaRepository.save(mesa);
         }
-    }
-
-    private String generarNumeroPedido() {
-        Long ultimo = pedidoRepository.obtenerUltimoIdPedido();
-        long siguiente = (ultimo != null ? ultimo : 0L) + 1L;
-        return String.format("PED-%04d", siguiente);
     }
 }

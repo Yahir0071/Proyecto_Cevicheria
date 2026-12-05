@@ -29,6 +29,7 @@ class CasosDeUsoNegocioTests {
     @Autowired private IPedidoService pedidoService;
     @Autowired private CocinaService cocinaService;
     @Autowired private PagoService pagoService;
+    @Autowired private CartaService cartaService;
 
     @Autowired private RolRepository rolRepository;
     @Autowired private UsuarioRepository usuarioRepository;
@@ -96,6 +97,28 @@ class CasosDeUsoNegocioTests {
     }
 
     @Test
+    void cus03_e2_deberiaFiltrarCantidadCeroYLiberarMesaVacia() {
+        // Abrir mesa y liberarla sin pedidos (Excepción E2 de CUS-03)
+        pedidoService.abrirMesa(mesa.getIdMesa());
+        assertThat(mesaRepository.findById(mesa.getIdMesa()).orElseThrow().getEstado()).isEqualTo(EstadoMesa.OCUPADA);
+        pedidoService.liberarMesaSiVacia(mesa.getIdMesa());
+        assertThat(mesaRepository.findById(mesa.getIdMesa()).orElseThrow().getEstado()).isEqualTo(EstadoMesa.DISPONIBLE);
+
+        // Registrar comanda ignorando filas con cantidad 0 enviadas por formulario HTML
+        RegistrarPedidoRequest req = RegistrarPedidoRequest.builder()
+                .idMesa(mesa.getIdMesa())
+                .items(List.of(
+                        ItemPedidoRequest.builder().idPlato(platoAgotado.getIdPlato()).cantidad(0).build(),
+                        ItemPedidoRequest.builder().idPlato(platoDisponible.getIdPlato()).cantidad(2).build()
+                ))
+                .build();
+
+        Pedido pedido = pedidoService.registrarComanda(req, mesero.getIdUsuario());
+        assertThat(pedido.getNumeroPedido()).startsWith("PED-");
+        assertThat(pedido.getDetalles()).hasSize(1);
+    }
+
+    @Test
     void cus04_deberiaRechazarComandaCuandoPlatoEstaAgotado() {
         RegistrarPedidoRequest req = RegistrarPedidoRequest.builder()
                 .idMesa(mesa.getIdMesa())
@@ -111,22 +134,27 @@ class CasosDeUsoNegocioTests {
     }
 
     @Test
-    void cus11_deberiaAnularEnPreparacionYBloquearSiCocinaYaMarcoListo() {
+    void cus11_deberiaAnularTotalYParcialYBloquearSiCocinaYaMarcoListo() {
         RegistrarPedidoRequest req = RegistrarPedidoRequest.builder()
                 .idMesa(mesa.getIdMesa())
                 .items(List.of(ItemPedidoRequest.builder()
                         .idPlato(platoDisponible.getIdPlato())
-                        .cantidad(1)
+                        .cantidad(3)
                         .indicaciones("Sin culantro")
                         .build()))
                 .build();
 
-        // 1. Anulación permitida mientras está EN_PREPARACION -> libera la mesa
+        // 1. Anulación parcial actualiza cantidad vigente en memoria y BD
         Pedido pedido1 = pedidoService.registrarComanda(req, mesero.getIdUsuario());
-        pedidoService.anularPedidoTotal(pedido1.getIdPedido(), "Desistimiento del cliente", mesero.getIdUsuario());
+        DetallePedido det1 = pedido1.getDetalles().get(0);
+        pedidoService.anularDetalleParcial(det1.getIdDetallePedido(), 1, "Error de digitación: pidió solo 2", mesero.getIdUsuario());
+        assertThat(det1.getCantidadVigente()).isEqualTo(2);
+
+        // 2. Anulación total del resto libera la mesa
+        pedidoService.anularPedidoTotal(pedido1.getIdPedido(), "Desistimiento del cliente: se retiró", mesero.getIdUsuario());
         assertThat(mesaRepository.findById(mesa.getIdMesa()).orElseThrow().getEstado()).isEqualTo(EstadoMesa.DISPONIBLE);
 
-        // 2. Anulación bloqueada cuando cocina ya lo marcó LISTO_PARA_SERVIR (Excepción E1)
+        // 3. Anulación bloqueada cuando cocina ya marcó LISTO_PARA_SERVIR (Excepción E1)
         Pedido pedido2 = pedidoService.registrarComanda(req, mesero.getIdUsuario());
         cocinaService.marcarListoParaServir(pedido2.getIdPedido());
 
@@ -136,7 +164,7 @@ class CasosDeUsoNegocioTests {
     }
 
     @Test
-    void cus07_08_09_deberiaLiquidarIgvBloquearEfectivoInsuficienteYProcesarPagoConBoleta() {
+    void cus07_08_09_deberiaValidarPrecondicionCocinaFormatosPagoYProcesarCobroConBoleta() {
         RegistrarPedidoRequest req = RegistrarPedidoRequest.builder()
                 .idMesa(mesa.getIdMesa())
                 .items(List.of(ItemPedidoRequest.builder()
@@ -146,9 +174,22 @@ class CasosDeUsoNegocioTests {
                 .build();
 
         Pedido pedido = pedidoService.registrarComanda(req, mesero.getIdUsuario());
-        cocinaService.marcarListoParaServir(pedido.getIdPedido());
-
         Long idCuenta = pedido.getCuenta().getIdCuenta();
+
+        // Precondición 2 CUS-08: no permite cobrar mientras el pedido sigue EN_PREPARACION
+        ProcesarPagoRequest pagoPrematuro = ProcesarPagoRequest.builder()
+                .idCuenta(idCuenta)
+                .metodoPago(MetodoPago.EFECTIVO)
+                .montoRecibido(new BigDecimal("100.00"))
+                .build();
+        assertThatThrownBy(() -> pagoService.procesarPago(pagoPrematuro, cajero.getIdUsuario()))
+                .isInstanceOf(ReglaNegocioException.class)
+                .hasMessageContaining("en preparación en cocina");
+
+        // Cocina marca listo y mesero pasa a POR_COBRAR
+        cocinaService.marcarListoParaServir(pedido.getIdPedido());
+        pedidoService.marcarPorCobrar(pedido.getIdPedido());
+
         ResumenCuentaDTO resumen = pagoService.liquidarCuenta(idCuenta);
         assertThat(resumen.getSubtotal()).isEqualByComparingTo("60.00");
         assertThat(resumen.getIgv()).isEqualByComparingTo("10.80");
@@ -164,6 +205,27 @@ class CasosDeUsoNegocioTests {
                 .isInstanceOf(ReglaNegocioException.class)
                 .hasMessageContaining("Monto insuficiente");
 
+        // Flujo Alternativo A1 (POS): referencia demasiado corta debe rechazarse
+        ProcesarPagoRequest posInvalido = ProcesarPagoRequest.builder()
+                .idCuenta(idCuenta)
+                .metodoPago(MetodoPago.TARJETA_POS)
+                .referenciaOperacion("12")
+                .build();
+        assertThatThrownBy(() -> pagoService.procesarPago(posInvalido, cajero.getIdUsuario()))
+                .isInstanceOf(ReglaNegocioException.class)
+                .hasMessageContaining("Referencia/lote POS inválido");
+
+        // Flujo Alternativo A2 (Yape/Plin): operación demasiado corta debe rechazarse
+        ProcesarPagoRequest yapeInvalido = ProcesarPagoRequest.builder()
+                .idCuenta(idCuenta)
+                .metodoPago(MetodoPago.YAPE_PLIN)
+                .referenciaOperacion("123")
+                .nombreEmisor("Juan")
+                .build();
+        assertThatThrownBy(() -> pagoService.procesarPago(yapeInvalido, cajero.getIdUsuario()))
+                .isInstanceOf(ReglaNegocioException.class)
+                .hasMessageContaining("Número de operación Yape/Plin inválido");
+
         // Flujo Normal (CUS-08 + CUS-09): Pago con S/ 100.00 -> vuelto S/ 29.20, Boleta B001-00000001 y mesa DISPONIBLE
         ProcesarPagoRequest pagoValido = ProcesarPagoRequest.builder()
                 .idCuenta(idCuenta)
@@ -176,5 +238,19 @@ class CasosDeUsoNegocioTests {
         assertThat(resultado.getVuelto()).isEqualByComparingTo("29.20");
         assertThat(resultado.getComprobante().getNumeroCompleto()).isEqualTo("B001-00000001");
         assertThat(mesaRepository.findById(mesa.getIdMesa()).orElseThrow().getEstado()).isEqualTo(EstadoMesa.DISPONIBLE);
+    }
+
+    @Test
+    void cus10_deberiaGestionarCategoriasYPlatos() {
+        Categoria nueva = cartaService.guardarCategoria(null, "Postres Marinos", "Postres criollos", true);
+        assertThat(nueva.getIdCategoria()).isNotNull();
+
+        cartaService.cambiarEstadoCategoria(nueva.getIdCategoria(), false);
+        assertThat(categoriaRepository.findById(nueva.getIdCategoria()).orElseThrow().getActivo()).isFalse();
+
+        // Evitar duplicados de categoría (case-insensitive)
+        assertThatThrownBy(() -> cartaService.guardarCategoria(null, "postres marinos", "Otro", true))
+                .isInstanceOf(ReglaNegocioException.class)
+                .hasMessageContaining("Ya existe una categoría");
     }
 }

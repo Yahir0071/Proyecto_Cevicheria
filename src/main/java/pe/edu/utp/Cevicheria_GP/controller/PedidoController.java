@@ -51,6 +51,21 @@ public class PedidoController {
         return "redirect:/salon?idMesa=" + idMesa;
     }
 
+    /**
+     * Excepción E2 de CUS-03: liberar mesa ocupada cuando se cancela el registro sin pedidos activos.
+     */
+    @PostMapping("/salon/mesa/{idMesa}/liberar")
+    public String liberarMesa(@PathVariable("idMesa") Long idMesa, RedirectAttributes redirectAttributes) {
+        try {
+            pedidoService.liberarMesaSiVacia(idMesa);
+            redirectAttributes.addFlashAttribute("mensajeExito", "Mesa liberada y restablecida a Disponible.");
+        } catch (ReglaNegocioException ex) {
+            redirectAttributes.addFlashAttribute("mensajeError", ex.getMessage());
+            return "redirect:/salon?idMesa=" + idMesa;
+        }
+        return "redirect:/salon";
+    }
+
     @PostMapping("/pedidos/registrar")
     public String registrarComanda(
             @ModelAttribute RegistrarPedidoRequest request,
@@ -67,16 +82,34 @@ public class PedidoController {
         return request.getIdMesa() != null ? "redirect:/salon?idMesa=" + request.getIdMesa() : "redirect:/salon";
     }
 
+    @PostMapping("/pedidos/{idPedido}/por-cobrar")
+    public String marcarPedidoPorCobrar(
+            @PathVariable("idPedido") Long idPedido,
+            @RequestParam(value = "idMesa", required = false) Long idMesa,
+            RedirectAttributes redirectAttributes) {
+        try {
+            Pedido pedido = pedidoService.marcarPorCobrar(idPedido);
+            redirectAttributes.addFlashAttribute("mensajeExito",
+                    "Pedido " + pedido.getNumeroPedido() + " enviado a caja (POR COBRAR).");
+        } catch (ReglaNegocioException ex) {
+            redirectAttributes.addFlashAttribute("mensajeError", ex.getMessage());
+        }
+        return idMesa != null ? "redirect:/salon?idMesa=" + idMesa : "redirect:/salon";
+    }
+
     @PostMapping("/pedidos/{idPedido}/anular")
     public String anularPedidoTotal(
             @PathVariable("idPedido") Long idPedido,
-            @RequestParam("motivo") String motivo,
+            @RequestParam(value = "motivo", required = false) String motivo,
+            @RequestParam(value = "motivoTipo", required = false) String motivoTipo,
+            @RequestParam(value = "justificacion", required = false) String justificacion,
             @RequestParam(value = "idMesa", required = false) Long idMesa,
             HttpSession session,
             RedirectAttributes redirectAttributes) {
         Long idMesero = (Long) session.getAttribute(SessionConstants.USUARIO_ID);
         try {
-            Pedido anulado = pedidoService.anularPedidoTotal(idPedido, motivo, idMesero);
+            String motivoFinal = construirMotivoAnulacion(motivo, motivoTipo, justificacion);
+            Pedido anulado = pedidoService.anularPedidoTotal(idPedido, motivoFinal, idMesero);
             redirectAttributes.addFlashAttribute("mensajeExito",
                     "Comanda " + anulado.getNumeroPedido() + " anulada sin cargo económico.");
         } catch (ReglaNegocioException ex) {
@@ -89,17 +122,35 @@ public class PedidoController {
     public String anularDetalleParcial(
             @PathVariable("idDetalle") Long idDetalle,
             @RequestParam("cantidad") int cantidad,
-            @RequestParam("motivo") String motivo,
+            @RequestParam(value = "motivo", required = false) String motivo,
+            @RequestParam(value = "motivoTipo", required = false) String motivoTipo,
+            @RequestParam(value = "justificacion", required = false) String justificacion,
             @RequestParam(value = "idMesa", required = false) Long idMesa,
             HttpSession session,
             RedirectAttributes redirectAttributes) {
         Long idMesero = (Long) session.getAttribute(SessionConstants.USUARIO_ID);
         try {
-            pedidoService.anularDetalleParcial(idDetalle, cantidad, motivo, idMesero);
+            String motivoFinal = construirMotivoAnulacion(motivo, motivoTipo, justificacion);
+            pedidoService.anularDetalleParcial(idDetalle, cantidad, motivoFinal, idMesero);
             redirectAttributes.addFlashAttribute("mensajeExito", "Anulación parcial registrada correctamente.");
         } catch (ReglaNegocioException ex) {
             redirectAttributes.addFlashAttribute("mensajeError", ex.getMessage());
         }
         return idMesa != null ? "redirect:/salon?idMesa=" + idMesa : "redirect:/salon";
+    }
+
+    /**
+     * Soporta tanto el campo único 'motivo' como los dos campos del modal CUS-11 ('motivoTipo' + 'justificacion').
+     */
+    private String construirMotivoAnulacion(String motivo, String motivoTipo, String justificacion) {
+        boolean tieneTipo = motivoTipo != null && !motivoTipo.isBlank();
+        boolean tieneJust = justificacion != null && !justificacion.isBlank();
+        if (tieneTipo && tieneJust) {
+            return motivoTipo.trim() + ": " + justificacion.trim();
+        }
+        if (tieneTipo && !tieneJust) {
+            throw new ReglaNegocioException("Debe ingresar una justificación obligatoria para la anulación.");
+        }
+        return motivo;
     }
 }

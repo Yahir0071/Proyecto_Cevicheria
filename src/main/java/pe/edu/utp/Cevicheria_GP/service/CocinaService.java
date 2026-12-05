@@ -34,12 +34,21 @@ public class CocinaService {
 
     @Transactional(readOnly = true)
     public List<Pedido> listarComandasActivas() {
-        return pedidoRepository.findByEstadoInOrderByFechaHoraRegistroAsc(ESTADOS_COCINA);
+        List<Pedido> comandas = pedidoRepository.findByEstadoInConDetalles(ESTADOS_COCINA);
+        inicializarAnulaciones(comandas);
+        return comandas;
+    }
+
+    @Transactional(readOnly = true)
+    public List<Pedido> listarComandasListas() {
+        List<Pedido> listas = pedidoRepository.findByEstadoInConDetalles(Set.of(EstadoPedido.LISTO_PARA_SERVIR));
+        inicializarAnulaciones(listas);
+        return listas;
     }
 
     @Transactional(readOnly = true)
     public List<Anulacion> listarAnulacionesRecientes() {
-        return anulacionRepository.findAllByOrderByFechaHoraDesc();
+        return anulacionRepository.findAllConRelacionesOrderByFechaHoraDesc();
     }
 
     @Transactional
@@ -92,5 +101,13 @@ public class CocinaService {
 
         pedido.setEstado(EstadoPedido.POR_COBRAR);
         return pedidoRepository.save(pedido);
+    }
+
+    private void inicializarAnulaciones(List<Pedido> pedidos) {
+        for (Pedido p : pedidos) {
+            for (DetallePedido d : p.getDetalles()) {
+                d.getAnulaciones().size();
+            }
+        }
     }
 }

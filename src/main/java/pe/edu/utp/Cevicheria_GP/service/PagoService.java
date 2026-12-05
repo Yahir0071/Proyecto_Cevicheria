@@ -16,6 +16,7 @@ import java.math.RoundingMode;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
 
 /**
  * CUS-07 (Liquidar Cuenta), CUS-08 (Procesar Pago) y CUS-09 (Emitir Comprobante).
@@ -23,6 +24,11 @@ import java.util.List;
 @Service
 @RequiredArgsConstructor
 public class PagoService {
+
+    // A1 (POS): referencia y lote entre 4 y 30 caracteres alfanuméricos o guiones
+    private static final Pattern PATRON_REFERENCIA_POS = Pattern.compile("^[A-Za-z0-9\\-/]{4,30}$");
+    // A2 (Yape/Plin): número de operación entre 6 y 20 caracteres alfanuméricos o guiones
+    private static final Pattern PATRON_OPERACION_BILLETERA = Pattern.compile("^[A-Za-z0-9\\-]{6,20}$");
 
     private final CuentaRepository cuentaRepository;
     private final PedidoRepository pedidoRepository;
@@ -35,7 +41,13 @@ public class PagoService {
 
     @Transactional(readOnly = true)
     public List<Cuenta> listarCuentasAbiertas() {
-        return cuentaRepository.findByEstadoOrderByFechaHoraAperturaAsc(EstadoCuenta.ABIERTA);
+        return cuentaRepository.findByEstadoConMesaOrderByFechaHoraAperturaAsc(EstadoCuenta.ABIERTA);
+    }
+
+    @Transactional(readOnly = true)
+    public Comprobante obtenerComprobanteConRelaciones(Long idComprobante) {
+        return comprobanteRepository.findByIdConRelaciones(idComprobante)
+                .orElseThrow(() -> new ReglaNegocioException("El comprobante solicitado no existe."));
     }
 
     /**
@@ -102,6 +114,23 @@ public class PagoService {
             throw new ReglaNegocioException("La cuenta ya fue cerrada o anulada.");
         }
 
+        // Precondición 2 de CUS-08: validar que los pedidos vigentes estén Listos para Servir o Por Cobrar
+        List<Pedido> pedidos = pedidoRepository.findByCuentaIdCuentaOrderByFechaHoraRegistroAsc(cuenta.getIdCuenta());
+        boolean hayEnCocina = pedidos.stream().anyMatch(p ->
+                EstadoPedido.PENDIENTE.equals(p.getEstado()) || EstadoPedido.EN_PREPARACION.equals(p.getEstado()));
+        if (hayEnCocina) {
+            throw new ReglaNegocioException(
+                    "Existen pedidos aún en preparación en cocina. Espere a que cocina los marque como "
+                            + "Listo para Servir o anúlelos antes de cobrar.");
+        }
+
+        boolean hayCobrables = pedidos.stream().anyMatch(p ->
+                EstadoPedido.LISTO_PARA_SERVIR.equals(p.getEstado()) || EstadoPedido.POR_COBRAR.equals(p.getEstado()));
+        if (!hayCobrables) {
+            throw new ReglaNegocioException(
+                    "La mesa no cuenta con pedidos en estado Listo para Servir o Por Cobrar.");
+        }
+
         ResumenCuentaDTO resumen = liquidarCuenta(cuenta.getIdCuenta());
         if (resumen.getTotal().compareTo(BigDecimal.ZERO) <= 0) {
             throw new ReglaNegocioException("La cuenta no tiene consumos vigentes por cobrar.");
@@ -118,13 +147,14 @@ public class PagoService {
                 .fechaHora(OffsetDateTime.now())
                 .metodoPago(request.getMetodoPago())
                 .montoPagado(resumen.getTotal())
-                .montoRecibido(MetodoPago.EFECTIVO.equals(request.getMetodoPago()) ? request.getMontoRecibido() : resumen.getTotal())
+                .montoRecibido(MetodoPago.EFECTIVO.equals(request.getMetodoPago())
+                        ? request.getMontoRecibido()
+                        : resumen.getTotal())
                 .referenciaOperacion(request.getReferenciaOperacion() != null ? request.getReferenciaOperacion().trim() : null)
                 .nombreEmisor(request.getNombreEmisor() != null ? request.getNombreEmisor().trim() : null)
                 .build());
 
         // Actualizar pedidos vigentes a PAGADO, cerrar cuenta y liberar mesa a DISPONIBLE
-        List<Pedido> pedidos = pedidoRepository.findByCuentaIdCuentaOrderByFechaHoraRegistroAsc(cuenta.getIdCuenta());
         for (Pedido pedido : pedidos) {
             if (!EstadoPedido.ANULADO.equals(pedido.getEstado())) {
                 pedido.setEstado(EstadoPedido.PAGADO);
@@ -164,16 +194,22 @@ public class PagoService {
                 }
             }
             case TARJETA_POS -> {
-                if (request.getReferenciaOperacion() == null || request.getReferenciaOperacion().isBlank()) {
-                    throw new ReglaNegocioException("Debe ingresar el número de referencia y lote del voucher POS.");
+                // Flujo Alternativo A1 (CUS-08): validar código/longitud de referencia y lote POS
+                String ref = request.getReferenciaOperacion() != null ? request.getReferenciaOperacion().trim() : "";
+                if (!PATRON_REFERENCIA_POS.matcher(ref).matches()) {
+                    throw new ReglaNegocioException(
+                            "Referencia/lote POS inválido: debe tener entre 4 y 30 caracteres alfanuméricos.");
                 }
             }
             case YAPE_PLIN -> {
-                if (request.getReferenciaOperacion() == null || request.getReferenciaOperacion().isBlank()) {
-                    throw new ReglaNegocioException("Debe ingresar el número de operación de Yape/Plin.");
+                // Flujo Alternativo A2 (CUS-08): validar formato de número de operación y emisor
+                String op = request.getReferenciaOperacion() != null ? request.getReferenciaOperacion().trim() : "";
+                if (!PATRON_OPERACION_BILLETERA.matcher(op).matches()) {
+                    throw new ReglaNegocioException(
+                            "Número de operación Yape/Plin inválido: debe tener entre 6 y 20 caracteres alfanuméricos.");
                 }
-                if (request.getNombreEmisor() == null || request.getNombreEmisor().isBlank()) {
-                    throw new ReglaNegocioException("Debe ingresar el nombre del emisor de Yape/Plin.");
+                if (request.getNombreEmisor() == null || request.getNombreEmisor().trim().length() < 2) {
+                    throw new ReglaNegocioException("Debe ingresar el nombre completo del emisor de Yape/Plin.");
                 }
             }
         }
@@ -209,12 +245,13 @@ public class PagoService {
                 && !request.getNumeroDocumentoCliente().isBlank();
 
         if (TipoComprobante.FACTURA.equals(tipo)) {
+            String numDoc = request.getNumeroDocumentoCliente() != null ? request.getNumeroDocumentoCliente().trim() : "";
             if (!TipoDocumento.RUC.equals(request.getTipoDocumentoCliente())
-                    || request.getNumeroDocumentoCliente() == null
-                    || request.getNumeroDocumentoCliente().trim().length() != 11
+                    || !numDoc.matches("^\\d{11}$")
                     || request.getNombreRazonSocialCliente() == null
                     || request.getNombreRazonSocialCliente().isBlank()) {
-                throw new ReglaNegocioException("Para emitir una Factura se requiere un RUC válido de 11 dígitos y Razón Social.");
+                throw new ReglaNegocioException(
+                        "Para emitir una Factura se requiere un RUC válido de 11 dígitos numéricos y Razón Social.");
             }
         }
 

@@ -13,7 +13,7 @@ import java.math.BigDecimal;
 import java.util.List;
 
 /**
- * CUS-10: Gestionar Carta de Platos y Categorías.
+ * CUS-10: Gestionar Carta de Platos y Categorías (Tarjetas CRC 3.7.5, 3.7.7 y 3.7.8).
  */
 @Service
 @RequiredArgsConstructor
@@ -25,6 +25,43 @@ public class CartaService {
     @Transactional(readOnly = true)
     public List<Categoria> listarCategoriasActivas() {
         return categoriaRepository.findByActivoTrueOrderByNombreAsc();
+    }
+
+    @Transactional(readOnly = true)
+    public List<Categoria> listarTodasLasCategorias() {
+        return categoriaRepository.findAll();
+    }
+
+    @Transactional
+    public Categoria guardarCategoria(Long idCategoria, String nombre, String descripcion, boolean activo) {
+        if (nombre == null || nombre.isBlank()) {
+            throw new ReglaNegocioException("El nombre de la categoría es obligatorio.");
+        }
+        String nombreLimpio = nombre.trim();
+
+        categoriaRepository.findByNombreIgnoreCase(nombreLimpio).ifPresent(existente -> {
+            if (idCategoria == null || !existente.getIdCategoria().equals(idCategoria)) {
+                throw new ReglaNegocioException("Ya existe una categoría con el nombre '" + nombreLimpio + "'.");
+            }
+        });
+
+        Categoria categoria = idCategoria != null
+                ? categoriaRepository.findById(idCategoria)
+                .orElseThrow(() -> new ReglaNegocioException("La categoría a editar no existe."))
+                : new Categoria();
+
+        categoria.setNombre(nombreLimpio);
+        categoria.setDescripcion(descripcion);
+        categoria.setActivo(activo);
+        return categoriaRepository.save(categoria);
+    }
+
+    @Transactional
+    public Categoria cambiarEstadoCategoria(Long idCategoria, boolean activo) {
+        Categoria categoria = categoriaRepository.findById(idCategoria)
+                .orElseThrow(() -> new ReglaNegocioException("La categoría no existe."));
+        categoria.setActivo(activo);
+        return categoriaRepository.save(categoria);
     }
 
     @Transactional(readOnly = true)

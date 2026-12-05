@@ -14,7 +14,6 @@ import pe.edu.utp.Cevicheria_GP.model.entity.Comprobante;
 import pe.edu.utp.Cevicheria_GP.model.enums.MetodoPago;
 import pe.edu.utp.Cevicheria_GP.model.enums.TipoComprobante;
 import pe.edu.utp.Cevicheria_GP.model.enums.TipoDocumento;
-import pe.edu.utp.Cevicheria_GP.repository.ComprobanteRepository;
 import pe.edu.utp.Cevicheria_GP.service.PagoService;
 
 /**
@@ -26,7 +25,6 @@ import pe.edu.utp.Cevicheria_GP.service.PagoService;
 public class PagoController {
 
     private final PagoService pagoService;
-    private final ComprobanteRepository comprobanteRepository;
 
     @GetMapping("/caja")
     public String vistaCaja(
@@ -71,8 +69,7 @@ public class PagoController {
 
     @GetMapping("/pagos/comprobante/{idComprobante}")
     public String verComprobante(@PathVariable("idComprobante") Long idComprobante, Model model) {
-        Comprobante comprobante = comprobanteRepository.findById(idComprobante)
-                .orElseThrow(() -> new ReglaNegocioException("El comprobante solicitado no existe."));
+        Comprobante comprobante = pagoService.obtenerComprobanteConRelaciones(idComprobante);
         model.addAttribute("comprobante", comprobante);
         model.addAttribute("resumenCuenta", pagoService.liquidarCuenta(comprobante.getCuenta().getIdCuenta()));
         return "caja/comprobante";
