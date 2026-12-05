@@ -11,9 +11,9 @@ Baseline: ac81715, `./mvnw test` passed 9 tests. Login, salón and project-wide 
 
 ## Tasks
 
-- T1 | S1, S4 | Cocina view + public integration test | verified
-- T2 | S2, S4 | Caja and receipt views + public integration test | verified
-- T3 | S3, S4 | Carta view + public integration test | verified
+- T1 | S1, S4 | Cocina view + public integration test | verified in `cda1b02`
+- T2 | S2, S4 | Caja and receipt views + public integration test | verified in `cda1b02`
+- T3 | S3, S4 | Carta view + public integration test | verified in `cda1b02`
 
 ## Log
 
@@ -21,3 +21,4 @@ Baseline: ac81715, `./mvnw test` passed 9 tests. Login, salón and project-wide 
 - L2: Initial writer preparation did not resolve the nested repository. Repository-bound workers later wrote the Caja and Carta views; Cocina, shared layout and integration checks were handled by the parent.
 - L3: RED: all three new HTTP tests failed with `TemplateInputException` (missing views; exit 1). The first Cocina follow-ups caught a wrong timestamp property and a test fixture inconsistent with Salón's default state. Corrected both.
 - L4: GREEN: `./mvnw test` passed all 12 tests (exit 0; 0 failures, errors or skips). The three `VistasAngelloTests` scenarios verify Cocina state transitions, Caja cash payment/receipt with S/ 29.20 change, and Carta price/availability changes. Executed with H2 and MockMvc, not PostgreSQL or a browser. `node --check` passed for the print button script.
+- L5: Work-unit boundary `cda1b02` (489 additions): four templates, shared assets, three HTTP tests and ODD tracking; no backend or dependency changes. Native assessment: medium, `reviewDue: false`.
