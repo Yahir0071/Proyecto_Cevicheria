@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{modulos/operacion :: head('Inicio de sesión')}"></head>
+<body class="login-page">
+<header class="topbar">
+  <div class="wrap toolbar"><th:block th:replace="~{modulos/operacion :: marca}"></th:block></div>
+</header>
+<main class="wrap login-layout">
+  <section class="login-form" aria-labelledby="login-title">
+    <p class="eyebrow">Portal del equipo</p>
+    <h1 id="login-title">Iniciar sesión</h1>
+    <p>Ingresa con tu cuenta de personal para abrir tu módulo.</p>
+    <th:block th:replace="~{modulos/operacion :: alertas}"></th:block>
+    <form method="post" th:action="@{/auth/login}">
+      <div class="field">
+        <label for="nombreUsuario">Usuario</label>
+        <input id="nombreUsuario" name="nombreUsuario" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+      </div>
+      <div class="field">
+        <label for="clave">Contraseña</label>
+        <input type="password" id="clave" name="clave" autocomplete="current-password" required>
+      </div>
+      <button type="submit">Ingresar</button>
+    </form>
+  </section>
+  <figure class="login-art">
+    <img th:src="@{/brand/ceviche.webp}" width="1080" height="840" alt="">
+    <figcaption><span class="eyebrow">Sabores del litoral peruano</span><strong>El mar, a la mesa.</strong></figcaption>
+  </figure>
+</main>
+</body>
+</html>

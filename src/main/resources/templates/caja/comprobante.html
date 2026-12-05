@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{modulos/operacion :: head('Comprobante')}"></head>
+<body>
+<header class="no-print" th:replace="~{modulos/operacion :: barra}"></header>
+<main class="wrap">
+  <th:block th:replace="~{modulos/operacion :: alertas}"></th:block>
+  <article class="card receipt">
+    <th:block th:replace="~{modulos/operacion :: marca}"></th:block>
+    <p class="eyebrow">Caja · Comprobante</p>
+    <h1>Comprobante de pago</h1>
+    <p><span th:text="${comprobante.tipo}">BOLETA</span> <strong th:text="${comprobante.numeroCompleto}">Número</strong></p>
+    <p>Fecha de emisión: <span th:text="${comprobante.fechaHoraEmision}"></span></p>
+    <p>Mesa: <span th:text="${comprobante.cuenta.mesa.numero}"></span></p>
+    <div th:if="${comprobante.cliente != null}">
+      <p>Cliente: <span th:text="${comprobante.cliente.nombreRazonSocial}"></span></p>
+      <p>Documento: <span th:text="${comprobante.cliente.tipoDocumento}"></span> <span th:text="${comprobante.cliente.numeroDocumento}"></span></p>
+      <p th:if="${comprobante.cliente.direccion}">Dirección: <span th:text="${comprobante.cliente.direccion}"></span></p>
+    </div>
+    <div class="scroll" role="region" aria-label="Detalle del comprobante" tabindex="0">
+      <table><caption>Detalle del comprobante</caption><thead><tr><th scope="col">Plato</th><th scope="col">Cantidad</th><th scope="col">Precio unitario</th><th scope="col">Importe</th></tr></thead>
+        <tbody><tr th:each="linea : ${resumenCuenta.lineas}"><th scope="row" th:text="${linea.nombrePlato}"></th><td th:text="${linea.cantidadVigente}"></td><td th:text="${linea.precioUnitario}"></td><td th:text="${linea.importe}"></td></tr></tbody>
+      </table>
+    </div>
+    <p>Subtotal: S/ <span th:text="${comprobante.subtotal}"></span></p>
+    <p>IGV (18 %): S/ <span th:text="${comprobante.igv}"></span></p>
+    <p class="total">Total: S/ <span th:text="${comprobante.total}"></span></p>
+  </article>
+  <div class="actions no-print"><a class="button secondary" th:href="@{/caja}">Volver a caja</a><button type="button" id="imprimir">Imprimir comprobante</button></div>
+</main>
+<script th:src="@{/js/caja.js}" defer></script>
+</body></html>
