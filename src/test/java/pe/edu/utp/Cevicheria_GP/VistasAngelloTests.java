@@ -112,6 +112,20 @@ class VistasAngelloTests {
                 .andReturn().getResponse().getContentAsString()).contains("Ceviche Especial", "39.90", "Agotado");
     }
 
+    @Test
+    void rechazaPrecioFueraDelRangoSinCambiarElPlato() throws Exception {
+        var admin = sesion("ADMINISTRADOR");
+        mvc.perform(post("/admin/carta/platos/guardar").session(admin)
+                        .param("idPlato", plato.getIdPlato().toString())
+                        .param("idCategoria", plato.getCategoria().getIdCategoria().toString())
+                        .param("nombre", "No debe guardarse").param("precioActual", "100000000.00"))
+                .andExpect(redirectedUrl("/admin/carta"))
+                .andExpect(flash().attribute("mensajeError", "El precio del plato no puede superar S/ 99999999.99."));
+        assertThat(mvc.perform(get("/admin/carta").session(admin)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(UTF_8))
+                .contains("Ceviche Clásico", "35.40").doesNotContain("No debe guardarse");
+    }
+
     private Pedido comanda() {
         return pedidos.registrarComanda(RegistrarPedidoRequest.builder().idMesa(mesa.getIdMesa())
                 .items(List.of(ItemPedidoRequest.builder().idPlato(plato.getIdPlato()).cantidad(2)

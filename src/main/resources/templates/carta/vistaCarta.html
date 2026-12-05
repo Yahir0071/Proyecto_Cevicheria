@@ -4,11 +4,12 @@
 <body>
 <header th:replace="~{modulos/operacion :: barra}"></header>
 <main class="wrap">
-  <h1>Mantenimiento de carta</h1>
+  <header class="module-banner"><div><p class="eyebrow">Administración · Carta</p>
+    <h1>Mantenimiento de carta</h1><p>Gestiona categorías, platos y disponibilidad.</p></div></header>
   <th:block th:replace="~{modulos/operacion :: alertas}"></th:block>
   <section>
     <h2>Categorías</h2>
-    <details class="card">
+    <details class="card create-panel">
       <summary>Nueva categoría</summary>
       <form method="post" th:action="@{/admin/carta/categorias/guardar}">
         <div class="field"><label for="categoria-nueva-nombre">Nombre</label><input id="categoria-nueva-nombre" name="nombre" maxlength="60" required></div>
@@ -18,9 +19,11 @@
       </form>
     </details>
     <div class="grid">
-      <article class="card" th:each="categoria : ${todasCategorias}">
-        <h3 th:text="${categoria.nombre}">Categoría</h3>
-        <p th:text="${categoria.activo} ? 'Activa' : 'Inactiva'">Activa</p>
+      <article class="card category-card" th:each="categoria : ${todasCategorias}">
+        <header class="dish-heading"><p class="eyebrow">Categoría</p>
+          <h3 th:text="${categoria.nombre}">Categoría</h3>
+          <p class="badge" th:classappend="${categoria.activo} ? 'ready'" th:text="${categoria.activo} ? 'Activa' : 'Inactiva'">Activa</p>
+        </header>
         <p th:text="${categoria.descripcion}"></p>
         <details>
           <summary>Editar categoría</summary>
@@ -32,7 +35,7 @@
             <div class="actions"><button type="submit">Guardar cambios</button></div>
           </form>
         </details>
-        <form method="post" th:action="@{/admin/carta/categorias/{id}/activo(id=${categoria.idCategoria})}">
+        <form class="card-actions" method="post" th:action="@{/admin/carta/categorias/{id}/activo(id=${categoria.idCategoria})}">
           <input type="hidden" name="activo" th:value="${!categoria.activo}">
           <button class="secondary" type="submit" th:text="${categoria.activo} ? 'Desactivar categoría' : 'Activar categoría'">Cambiar estado</button>
         </form>
@@ -41,24 +44,30 @@
   </section>
   <section>
     <h2>Platos</h2>
-    <details class="card">
+    <details class="card create-panel">
       <summary>Nuevo plato</summary>
       <form method="post" th:action="@{/admin/carta/platos/guardar}">
         <div class="field"><label for="plato-nuevo-categoria">Categoría</label><select id="plato-nuevo-categoria" name="idCategoria" required><option value="">Seleccione una categoría</option><option th:each="categoria : ${categorias}" th:value="${categoria.idCategoria}" th:text="${categoria.nombre}"></option></select></div>
         <div class="field"><label for="plato-nuevo-nombre">Nombre</label><input id="plato-nuevo-nombre" name="nombre" maxlength="100" required></div>
         <div class="field"><label for="plato-nuevo-descripcion">Descripción</label><textarea id="plato-nuevo-descripcion" name="descripcion"></textarea></div>
-        <div class="field"><label for="plato-nuevo-precio">Precio actual (S/)</label><input id="plato-nuevo-precio" name="precioActual" type="number" min="0" step="0.01" required></div>
+        <div class="field"><label for="plato-nuevo-precio">Precio actual (S/)</label><input id="plato-nuevo-precio" name="precioActual" type="number" min="0" max="99999999.99" step="0.01" required></div>
         <div class="field"><label for="plato-nuevo-imagen">URL de imagen</label><input id="plato-nuevo-imagen" name="imagenUrl" type="url"></div>
         <div class="options"><input id="plato-nuevo-disponible" type="checkbox" name="disponible" value="true" checked><label for="plato-nuevo-disponible">Disponible</label><input id="plato-nuevo-activo" type="checkbox" name="activo" value="true" checked><label for="plato-nuevo-activo">Activo</label></div>
         <div class="actions"><button type="submit">Guardar plato</button></div>
       </form>
     </details>
     <div class="grid">
-      <article class="card" th:each="plato : ${platos}">
-        <h3 th:text="${plato.nombre}">Plato</h3>
-        <p th:text="${plato.categoria.nombre}">Categoría</p>
-        <p>Precio actual: S/ <span th:text="${plato.precioActual}">0.00</span></p>
-        <p><span th:text="${plato.activo} ? 'Activo' : 'Inactivo'">Activo</span> · <span th:text="${plato.disponible} ? 'Disponible' : 'Agotado'">Disponible</span></p>
+      <article class="card dish-card" th:each="plato : ${platos}">
+        <th:block th:replace="~{modulos/ilustracion-plato :: imagen(${plato.nombre})}"></th:block>
+        <header class="dish-heading">
+          <p class="eyebrow" th:text="${plato.categoria.nombre}">Categoría</p>
+          <h3 th:text="${plato.nombre}">Plato</h3>
+          <p class="dish-price">S/ <span th:text="${plato.precioActual}">0.00</span></p>
+          <div class="dish-badges">
+            <span class="badge" th:classappend="${plato.disponible} ? 'ready'" th:text="${plato.disponible} ? 'Disponible' : 'Agotado'">Disponible</span>
+            <span class="badge neutral" th:text="${plato.activo} ? 'Activo' : 'Inactivo'">Activo</span>
+          </div>
+        </header>
         <details>
           <summary>Editar plato</summary>
           <form method="post" th:action="@{/admin/carta/platos/guardar}">
@@ -66,13 +75,13 @@
             <div class="field"><label th:for="|plato-categoria-${plato.idPlato}|">Categoría</label><select th:id="|plato-categoria-${plato.idPlato}|" name="idCategoria" required><option th:each="categoria : ${todasCategorias}" th:if="${categoria.activo or categoria.idCategoria == plato.categoria.idCategoria}" th:value="${categoria.idCategoria}" th:text="${categoria.activo} ? ${categoria.nombre} : |${categoria.nombre} (inactiva)|" th:selected="${categoria.idCategoria == plato.categoria.idCategoria}"></option></select></div>
             <div class="field"><label th:for="|plato-nombre-${plato.idPlato}|">Nombre</label><input th:id="|plato-nombre-${plato.idPlato}|" name="nombre" th:value="${plato.nombre}" maxlength="100" required></div>
             <div class="field"><label th:for="|plato-descripcion-${plato.idPlato}|">Descripción</label><textarea th:id="|plato-descripcion-${plato.idPlato}|" name="descripcion" th:text="${plato.descripcion}"></textarea></div>
-            <div class="field"><label th:for="|plato-precio-${plato.idPlato}|">Precio actual (S/)</label><input th:id="|plato-precio-${plato.idPlato}|" name="precioActual" type="number" min="0" step="0.01" th:value="${plato.precioActual}" required></div>
+            <div class="field"><label th:for="|plato-precio-${plato.idPlato}|">Precio actual (S/)</label><input th:id="|plato-precio-${plato.idPlato}|" name="precioActual" type="number" min="0" max="99999999.99" step="0.01" th:value="${plato.precioActual}" required></div>
             <div class="field"><label th:for="|plato-imagen-${plato.idPlato}|">URL de imagen</label><input th:id="|plato-imagen-${plato.idPlato}|" name="imagenUrl" type="url" th:value="${plato.imagenUrl}"></div>
             <div class="options"><input th:id="|plato-disponible-${plato.idPlato}|" type="checkbox" name="disponible" value="true" th:checked="${plato.disponible}"><label th:for="|plato-disponible-${plato.idPlato}|">Disponible</label><input th:id="|plato-activo-${plato.idPlato}|" type="checkbox" name="activo" value="true" th:checked="${plato.activo}"><label th:for="|plato-activo-${plato.idPlato}|">Activo</label></div>
             <div class="actions"><button type="submit">Guardar cambios</button></div>
           </form>
         </details>
-        <div class="actions">
+        <div class="actions card-actions">
           <form method="post" th:action="@{/admin/carta/platos/{id}/disponibilidad(id=${plato.idPlato})}"><input type="hidden" name="disponible" th:value="${!plato.disponible}"><button class="secondary" type="submit" th:text="${plato.disponible} ? 'Marcar agotado' : 'Marcar disponible'">Cambiar disponibilidad</button></form>
           <form method="post" th:action="@{/admin/carta/platos/{id}/activo(id=${plato.idPlato})}"><input type="hidden" name="activo" th:value="${!plato.activo}"><button class="secondary" type="submit" th:text="${plato.activo} ? 'Desactivar plato' : 'Activar plato'">Cambiar estado</button></form>
         </div>

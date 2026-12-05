@@ -5,9 +5,10 @@
 <header class="no-print" th:replace="~{modulos/operacion :: barra}"></header>
 <main class="wrap">
   <th:block th:replace="~{modulos/operacion :: alertas}"></th:block>
-  <article class="card">
+  <article class="card receipt">
+    <th:block th:replace="~{modulos/operacion :: marca}"></th:block>
+    <p class="eyebrow">Caja · Comprobante</p>
     <h1>Comprobante de pago</h1>
-    <p>El Velero Viejo</p>
     <p><span th:text="${comprobante.tipo}">BOLETA</span> <strong th:text="${comprobante.numeroCompleto}">Número</strong></p>
     <p>Fecha de emisión: <span th:text="${comprobante.fechaHoraEmision}"></span></p>
     <p>Mesa: <span th:text="${comprobante.cuenta.mesa.numero}"></span></p>

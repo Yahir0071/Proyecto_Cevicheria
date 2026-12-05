@@ -4,7 +4,8 @@
 <body>
 <header th:replace="~{modulos/operacion :: barra}"></header>
 <main class="wrap">
-  <h1>Caja</h1>
+  <header class="module-banner"><div><p class="eyebrow">Operaciones · Caja</p>
+    <h1>Caja</h1><p>Consulta consumos, registra el pago y emite el comprobante.</p></div></header>
   <th:block th:replace="~{modulos/operacion :: alertas}"></th:block>
   <section class="card">
     <h2>Seleccionar cuenta</h2>
@@ -31,14 +32,14 @@
       <p class="total">Total: S/ <span th:text="${resumenCuenta.total}">0.00</span></p>
     </section>
     <section class="card"><h2>Registrar pago</h2>
-      <form method="post" th:action="@{/pagos/procesar}">
+      <form id="registro-pago" class="checkout-fields" method="post" th:action="@{/pagos/procesar}">
         <input type="hidden" name="idCuenta" th:value="${resumenCuenta.idCuenta}">
         <fieldset><legend>Método de pago</legend><div class="options">
           <div><input id="efectivo" type="radio" name="metodoPago" value="EFECTIVO" checked><label for="efectivo">Efectivo</label></div>
           <div><input id="pos" type="radio" name="metodoPago" value="TARJETA_POS"><label for="pos">Tarjeta POS</label></div>
           <div><input id="yape" type="radio" name="metodoPago" value="YAPE_PLIN"><label for="yape">Yape / Plin</label></div>
         </div></fieldset>
-        <div class="field"><label for="monto">Monto recibido (obligatorio en efectivo)</label><input id="monto" name="montoRecibido" type="number" min="0" step="0.01"></div>
+        <div class="field"><label for="monto">Monto recibido (obligatorio en efectivo)</label><input id="monto" name="montoRecibido" type="number" th:min="${resumenCuenta.total}" step="0.01"></div>
         <div class="field"><label for="referencia">Referencia de operación (obligatoria para POS o Yape / Plin)</label><input id="referencia" name="referenciaOperacion" maxlength="30"></div>
         <div class="field"><label for="emisor">Nombre del emisor (obligatorio para Yape / Plin)</label><input id="emisor" name="nombreEmisor"></div>
         <fieldset><legend>Tipo de comprobante</legend><div class="options">
@@ -47,7 +48,7 @@
         </div></fieldset>
         <p>Para factura, ingrese RUC de 11 dígitos y razón social.</p>
         <div class="field"><label for="documento">Tipo de documento</label><select id="documento" name="tipoDocumentoCliente"><option value="">Seleccione</option><option th:each="tipo : ${tiposDocumento}" th:value="${tipo}" th:text="${tipo}"></option></select></div>
-        <div class="field"><label for="numero">Número de documento</label><input id="numero" name="numeroDocumentoCliente"></div>
+        <div class="field"><label for="numero">Número de documento</label><input id="numero" name="numeroDocumentoCliente" inputmode="numeric"></div>
         <div class="field"><label for="nombre">Nombre o razón social</label><input id="nombre" name="nombreRazonSocialCliente"></div>
         <div class="field"><label for="direccion">Dirección</label><input id="direccion" name="direccionCliente"></div>
         <div class="field"><label for="correo">Correo electrónico</label><input id="correo" name="correoCliente" type="email"></div>
@@ -56,4 +57,5 @@
     </section>
   </div>
 </main>
+<script th:src="@{/js/caja.js}" defer></script>
 </body></html>

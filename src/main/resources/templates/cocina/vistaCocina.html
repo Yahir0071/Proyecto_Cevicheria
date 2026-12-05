@@ -4,9 +4,11 @@
 <body>
 <header th:replace="~{modulos/operacion :: barra}"></header>
 <main class="wrap">
-  <h1>Monitor de cocina</h1>
-  <p>Revisá los platos, las indicaciones y el estado de cada comanda.</p>
-  <a class="button secondary" th:href="@{/cocina}">Actualizar comandas</a>
+  <header class="module-banner">
+    <div><p class="eyebrow">Operaciones · Cocina</p><h1>Monitor de cocina</h1>
+      <p>Revisa los platos, las indicaciones y el estado de cada comanda.</p></div>
+    <a class="button secondary" th:href="@{/cocina}">Actualizar comandas</a>
+  </header>
   <th:block th:replace="~{modulos/operacion :: alertas}"></th:block>
 
   <section aria-labelledby="activas">
@@ -15,7 +17,7 @@
     <div class="grid">
       <article class="card" th:each="pedido : ${comandas}">
         <th:block th:replace="~{:: detalle(${pedido})}"></th:block>
-        <p th:text="${pedido.estado.name() == 'PENDIENTE' ? 'Pendiente' : 'En preparación'}"></p>
+        <p class="badge" th:text="${pedido.estado.name() == 'PENDIENTE' ? 'Pendiente' : 'En preparación'}"></p>
         <form th:if="${pedido.estado.name() == 'PENDIENTE'}" method="post"
               th:action="@{/cocina/comandas/{id}/iniciar(id=${pedido.idPedido})}">
           <button type="submit">Iniciar preparación</button>
@@ -33,7 +35,7 @@
     <div class="grid">
       <article class="card" th:each="pedido : ${comandasListas}">
         <th:block th:replace="~{:: detalle(${pedido})}"></th:block>
-        <p>Listo para servir</p>
+        <p class="badge ready">Listo para servir</p>
         <form method="post" th:action="@{/cocina/comandas/{id}/por-cobrar(id=${pedido.idPedido})}">
           <button type="submit">Pasar a por cobrar</button>
         </form>
@@ -54,10 +56,12 @@
     <h2 id="disponibilidad">Disponibilidad de platos</h2>
     <p th:if="${#lists.isEmpty(platos)}">No hay platos activos.</p>
     <div class="grid">
-      <article class="card" th:each="plato : ${platos}">
-        <h3 th:text="${plato.nombre}"></h3>
-        <p th:text="${plato.disponible ? 'Disponible' : 'Agotado'}"></p>
-        <form method="post" th:action="@{/cocina/platos/{id}/disponibilidad(id=${plato.idPlato})}">
+      <article class="card dish-card" th:each="plato : ${platos}">
+        <th:block th:replace="~{modulos/ilustracion-plato :: imagen(${plato.nombre})}"></th:block>
+        <header class="dish-heading"><h3 th:text="${plato.nombre}"></h3>
+          <p class="badge" th:classappend="${plato.disponible} ? 'ready'" th:text="${plato.disponible ? 'Disponible' : 'Agotado'}"></p>
+        </header>
+        <form class="card-actions" method="post" th:action="@{/cocina/platos/{id}/disponibilidad(id=${plato.idPlato})}">
           <input type="hidden" name="disponible" th:value="${!plato.disponible}">
           <button class="secondary" type="submit" th:text="${plato.disponible ? 'Marcar agotado' : 'Marcar disponible'}"></button>
         </form>

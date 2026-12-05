@@ -83,6 +83,9 @@ public class CartaService {
         if (precioActual == null || precioActual.compareTo(BigDecimal.ZERO) < 0) {
             throw new ReglaNegocioException("El precio del plato debe ser mayor o igual a cero.");
         }
+        if (precioActual.compareTo(new BigDecimal("99999999.99")) > 0) {
+            throw new ReglaNegocioException("El precio del plato no puede superar S/ 99999999.99.");
+        }
 
         Categoria categoria = categoriaRepository.findById(idCategoria)
                 .orElseThrow(() -> new ReglaNegocioException("La categoría seleccionada no existe."));

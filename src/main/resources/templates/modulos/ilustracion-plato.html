@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:fragment="imagen(nombre)" th:switch="${nombre}">
+  <th:block th:case="'Ceviche Clásico de Pescado'"><img th:replace="~{:: webp('clasico')}"></th:block>
+  <th:block th:case="'Ceviche Mixto El Velero'"><img th:replace="~{:: webp('mixto')}"></th:block>
+  <th:block th:case="'Ceviche de Conchas Negras'"><img th:replace="~{:: webp('conchas')}"></th:block>
+  <th:block th:case="'Tiradito al Ají Amarillo'"><img th:replace="~{:: webp('tiradito')}"></th:block>
+  <th:block th:case="'Leche de Tigre Clásica'"><img th:replace="~{:: webp('leche-tigre')}"></th:block>
+  <th:block th:case="'Arroz con Mariscos'"><img th:replace="~{:: webp('arroz-mariscos')}"></th:block>
+  <th:block th:case="'Chaufa de Mariscos'"><img th:replace="~{:: webp('chaufa')}"></th:block>
+  <th:block th:case="'Chicharrón de Pescado'"><img th:replace="~{:: webp('chicharron')}"></th:block>
+  <th:block th:case="'Jalea Mixta Familiar'"><img th:replace="~{:: webp('jalea')}"></th:block>
+  <th:block th:case="'Porción de Yuca Frita'"><img th:replace="~{:: webp('yuca')}"></th:block>
+  <th:block th:case="'Jarra de Chicha Morada 1L'"><img th:replace="~{:: webp('chicha')}"></th:block>
+  <th:block th:case="'Inca Kola 500ml'"><img th:replace="~{:: webp('inca-kola')}"></th:block>
+</th:block>
+<img th:fragment="webp(dibujo)" class="dish-art" th:src="@{/brand/platos/{dibujo}.webp(dibujo=${dibujo})}"
+     width="640" height="360" loading="lazy" decoding="async" alt="">
+</body>
+</html>
