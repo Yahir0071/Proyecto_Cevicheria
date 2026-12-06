@@ -11,9 +11,11 @@
   <th:block th:case="'Chaufa de Mariscos'"><img th:replace="~{:: webp('chaufa')}"></th:block>
   <th:block th:case="'Chicharrón de Pescado'"><img th:replace="~{:: webp('chicharron')}"></th:block>
   <th:block th:case="'Jalea Mixta Familiar'"><img th:replace="~{:: webp('jalea')}"></th:block>
+  <th:block th:case="'Porción de Chifle y Cancha'"><img th:replace="~{:: webp('chifle-cancha')}"></th:block>
   <th:block th:case="'Porción de Yuca Frita'"><img th:replace="~{:: webp('yuca')}"></th:block>
   <th:block th:case="'Jarra de Chicha Morada 1L'"><img th:replace="~{:: webp('chicha')}"></th:block>
   <th:block th:case="'Inca Kola 500ml'"><img th:replace="~{:: webp('inca-kola')}"></th:block>
+  <th:block th:case="'Limonada Frozen 1L'"><img th:replace="~{:: webp('limonada')}"></th:block>
 </th:block>
 <img th:fragment="webp(dibujo)" class="dish-art" th:src="@{/brand/platos/{dibujo}.webp(dibujo=${dibujo})}"
      width="640" height="360" loading="lazy" decoding="async" alt="">
