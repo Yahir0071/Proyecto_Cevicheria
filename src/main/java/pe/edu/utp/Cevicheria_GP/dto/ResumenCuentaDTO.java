@@ -7,7 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Resumen de preliquidación de una cuenta (CUS-07: subtotal, 18% IGV y total).
+ * Resumen de preliquidación de una cuenta (CUS-07: subtotal, 18% IGV, total y estado de cobro).
  */
 @Getter
 @Setter
@@ -23,6 +23,10 @@ public class ResumenCuentaDTO {
     private BigDecimal igv;
     private BigDecimal total;
     private BigDecimal tasaIgv;
+
+    @Builder.Default
+    private boolean listaParaCobrar = true;
+    private String motivoNoCobrable;
 
     @Builder.Default
     private List<LineaResumenDTO> lineas = new ArrayList<>();

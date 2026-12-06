@@ -6,7 +6,7 @@ import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import pe.edu.utp.Cevicheria_GP.config.SessionConstants;
-import pe.edu.utp.Cevicheria_GP.service.AccesoService;
+import pe.edu.utp.Cevicheria_GP.service.IAccesoService;
 
 /**
  * Manejo centralizado de excepciones de negocio para evitar páginas 500 crudas en la interfaz web.
@@ -15,7 +15,7 @@ import pe.edu.utp.Cevicheria_GP.service.AccesoService;
 @RequiredArgsConstructor
 public class GlobalExceptionHandler {
 
-    private final AccesoService accesoService;
+    private final IAccesoService accesoService;
 
     @ExceptionHandler(ReglaNegocioException.class)
     public String manejarReglaNegocio(

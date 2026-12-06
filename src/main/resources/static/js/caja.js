@@ -40,6 +40,40 @@ if (payment) {
     }
   }
 
-  payment.addEventListener('change', update);
+  const vueltoPreview = document.getElementById('vuelto-preview');
+  const submitBtn = document.getElementById('btn-procesar-pago');
+  const cuentaCobrable = payment.dataset.cobrable !== 'false';
+
+  function updateVuelto() {
+    if (!vueltoPreview) return;
+    const cash = metodoPago.value === 'EFECTIVO';
+    if (!cash || !montoRecibido.value) {
+      vueltoPreview.hidden = true;
+      if (submitBtn) submitBtn.disabled = !cuentaCobrable;
+      return;
+    }
+    const total = parseFloat(montoRecibido.dataset.total || '0');
+    const recibido = parseFloat(montoRecibido.value);
+    if (!Number.isFinite(recibido)) {
+      vueltoPreview.hidden = true;
+      if (submitBtn) submitBtn.disabled = !cuentaCobrable;
+      return;
+    }
+    const diff = recibido - total;
+    vueltoPreview.hidden = false;
+    if (diff < 0) {
+      vueltoPreview.classList.add('insuficiente');
+      vueltoPreview.textContent = `Monto insuficiente. Falta cubrir: S/ ${Math.abs(diff).toFixed(2)}`;
+      if (submitBtn) submitBtn.disabled = true;
+    } else {
+      vueltoPreview.classList.remove('insuficiente');
+      vueltoPreview.textContent = `Vuelto a entregar: S/ ${diff.toFixed(2)}`;
+      if (submitBtn) submitBtn.disabled = !cuentaCobrable;
+    }
+  }
+
+  payment.addEventListener('change', () => { update(); updateVuelto(); });
+  montoRecibido.addEventListener('input', updateVuelto);
   update();
+  updateVuelto();
 }

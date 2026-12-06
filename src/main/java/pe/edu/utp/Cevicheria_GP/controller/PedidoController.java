@@ -10,7 +10,7 @@ import pe.edu.utp.Cevicheria_GP.config.SessionConstants;
 import pe.edu.utp.Cevicheria_GP.dto.RegistrarPedidoRequest;
 import pe.edu.utp.Cevicheria_GP.exception.ReglaNegocioException;
 import pe.edu.utp.Cevicheria_GP.model.entity.Pedido;
-import pe.edu.utp.Cevicheria_GP.service.CartaService;
+import pe.edu.utp.Cevicheria_GP.service.ICartaService;
 import pe.edu.utp.Cevicheria_GP.service.IPedidoService;
 
 /**
@@ -22,7 +22,7 @@ import pe.edu.utp.Cevicheria_GP.service.IPedidoService;
 public class PedidoController {
 
     private final IPedidoService pedidoService;
-    private final CartaService cartaService;
+    private final ICartaService cartaService;
 
     @GetMapping("/salon")
     public String vistaSalon(

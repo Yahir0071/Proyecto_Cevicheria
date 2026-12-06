@@ -1,4 +1,4 @@
-package pe.edu.utp.Cevicheria_GP.service;
+package pe.edu.utp.Cevicheria_GP.service.impl;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -10,6 +10,7 @@ import pe.edu.utp.Cevicheria_GP.exception.ReglaNegocioException;
 import pe.edu.utp.Cevicheria_GP.model.entity.*;
 import pe.edu.utp.Cevicheria_GP.model.enums.*;
 import pe.edu.utp.Cevicheria_GP.repository.*;
+import pe.edu.utp.Cevicheria_GP.service.IPagoService;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -19,15 +20,13 @@ import java.util.List;
 import java.util.regex.Pattern;
 
 /**
- * CUS-07 (Liquidar Cuenta), CUS-08 (Procesar Pago) y CUS-09 (Emitir Comprobante).
+ * Implementación de IPagoService (CUS-07, CUS-08 y CUS-09).
  */
 @Service
 @RequiredArgsConstructor
-public class PagoService {
+public class PagoServiceImpl implements IPagoService {
 
-    // A1 (POS): referencia y lote entre 4 y 30 caracteres alfanuméricos o guiones
     private static final Pattern PATRON_REFERENCIA_POS = Pattern.compile("^[A-Za-z0-9\\-/]{4,30}$");
-    // A2 (Yape/Plin): número de operación entre 6 y 20 caracteres alfanuméricos o guiones
     private static final Pattern PATRON_OPERACION_BILLETERA = Pattern.compile("^[A-Za-z0-9\\-]{6,20}$");
 
     private final CuentaRepository cuentaRepository;
@@ -39,21 +38,20 @@ public class PagoService {
     private final PagoRepository pagoRepository;
     private final ComprobanteRepository comprobanteRepository;
 
+    @Override
     @Transactional(readOnly = true)
     public List<Cuenta> listarCuentasAbiertas() {
         return cuentaRepository.findByEstadoConMesaOrderByFechaHoraAperturaAsc(EstadoCuenta.ABIERTA);
     }
 
+    @Override
     @Transactional(readOnly = true)
     public Comprobante obtenerComprobanteConRelaciones(Long idComprobante) {
         return comprobanteRepository.findByIdConRelaciones(idComprobante)
                 .orElseThrow(() -> new ReglaNegocioException("El comprobante solicitado no existe."));
     }
 
-    /**
-     * CUS-07: Calcula subtotal, 18% IGV y total de una cuenta excluyendo anulaciones.
-     * Política de precios de carta en Perú: los precios de carta incluyen IGV (sin duplicar impuesto).
-     */
+    @Override
     @Transactional(readOnly = true)
     public ResumenCuentaDTO liquidarCuenta(Long idCuenta) {
         Cuenta cuenta = cuentaRepository.findById(idCuenta)
@@ -63,9 +61,18 @@ public class PagoService {
         List<ResumenCuentaDTO.LineaResumenDTO> lineas = new ArrayList<>();
         BigDecimal total = BigDecimal.ZERO;
 
+        boolean hayEnCocina = false;
+        boolean hayCobrables = false;
+
         for (Pedido pedido : pedidos) {
             if (EstadoPedido.ANULADO.equals(pedido.getEstado())) {
                 continue;
+            }
+            if (EstadoPedido.PENDIENTE.equals(pedido.getEstado()) || EstadoPedido.EN_PREPARACION.equals(pedido.getEstado())) {
+                hayEnCocina = true;
+            }
+            if (EstadoPedido.LISTO_PARA_SERVIR.equals(pedido.getEstado()) || EstadoPedido.POR_COBRAR.equals(pedido.getEstado())) {
+                hayCobrables = true;
             }
             List<DetallePedido> detalles = detallePedidoRepository.findByPedidoIdPedido(pedido.getIdPedido());
             for (DetallePedido d : detalles) {
@@ -90,6 +97,22 @@ public class PagoService {
         BigDecimal subtotal = total.divide(divisor, 2, RoundingMode.HALF_UP);
         BigDecimal igv = total.subtract(subtotal).setScale(2, RoundingMode.HALF_UP);
 
+        boolean listaParaCobrar = true;
+        String motivoNoCobrable = null;
+        if (!EstadoCuenta.ABIERTA.equals(cuenta.getEstado())) {
+            listaParaCobrar = false;
+            motivoNoCobrable = "La cuenta ya se encuentra cerrada o anulada.";
+        } else if (total.compareTo(BigDecimal.ZERO) <= 0) {
+            listaParaCobrar = false;
+            motivoNoCobrable = "Esta mesa aún no tiene consumos vigentes registrados.";
+        } else if (hayEnCocina) {
+            listaParaCobrar = false;
+            motivoNoCobrable = "Existen pedidos aún en preparación en cocina. Espere a que cocina los marque como Listo para Servir.";
+        } else if (!hayCobrables) {
+            listaParaCobrar = false;
+            motivoNoCobrable = "La mesa no cuenta con pedidos en estado Listo para Servir o Por Cobrar.";
+        }
+
         return ResumenCuentaDTO.builder()
                 .idCuenta(cuenta.getIdCuenta())
                 .idMesa(cuenta.getMesa().getIdMesa())
@@ -98,13 +121,13 @@ public class PagoService {
                 .igv(igv)
                 .total(total.setScale(2, RoundingMode.HALF_UP))
                 .tasaIgv(tasaIgv)
+                .listaParaCobrar(listaParaCobrar)
+                .motivoNoCobrable(motivoNoCobrable)
                 .lineas(lineas)
                 .build();
     }
 
-    /**
-     * CUS-08 (Procesar Pago) + CUS-09 (Emitir Comprobante) dentro de una transacción atómica.
-     */
+    @Override
     @Transactional
     public ResultadoPagoDTO procesarPago(ProcesarPagoRequest request, Long idCajero) {
         Cuenta cuenta = cuentaRepository.findById(request.getIdCuenta())
@@ -114,7 +137,6 @@ public class PagoService {
             throw new ReglaNegocioException("La cuenta ya fue cerrada o anulada.");
         }
 
-        // Precondición 2 de CUS-08: validar que los pedidos vigentes estén Listos para Servir o Por Cobrar
         List<Pedido> pedidos = pedidoRepository.findByCuentaIdCuentaOrderByFechaHoraRegistroAsc(cuenta.getIdCuenta());
         boolean hayEnCocina = pedidos.stream().anyMatch(p ->
                 EstadoPedido.PENDIENTE.equals(p.getEstado()) || EstadoPedido.EN_PREPARACION.equals(p.getEstado()));
@@ -154,7 +176,6 @@ public class PagoService {
                 .nombreEmisor(request.getNombreEmisor() != null ? request.getNombreEmisor().trim() : null)
                 .build());
 
-        // Actualizar pedidos vigentes a PAGADO, cerrar cuenta y liberar mesa a DISPONIBLE
         for (Pedido pedido : pedidos) {
             if (!EstadoPedido.ANULADO.equals(pedido.getEstado())) {
                 pedido.setEstado(EstadoPedido.PAGADO);
@@ -169,7 +190,6 @@ public class PagoService {
         mesa.setEstado(EstadoMesa.DISPONIBLE);
         mesaRepository.save(mesa);
 
-        // CUS-09: Emitir Comprobante
         Comprobante comprobante = emitirComprobante(cuenta, resumen, request);
 
         return ResultadoPagoDTO.builder()
@@ -185,7 +205,6 @@ public class PagoService {
         }
         switch (request.getMetodoPago()) {
             case EFECTIVO -> {
-                // Excepción E1 (CUS-08): Importe en efectivo insuficiente
                 if (request.getMontoRecibido() == null || request.getMontoRecibido().compareTo(total) < 0) {
                     BigDecimal faltante = total.subtract(
                             request.getMontoRecibido() != null ? request.getMontoRecibido() : BigDecimal.ZERO);
@@ -194,7 +213,6 @@ public class PagoService {
                 }
             }
             case TARJETA_POS -> {
-                // Flujo Alternativo A1 (CUS-08): validar código/longitud de referencia y lote POS
                 String ref = request.getReferenciaOperacion() != null ? request.getReferenciaOperacion().trim() : "";
                 if (!PATRON_REFERENCIA_POS.matcher(ref).matches()) {
                     throw new ReglaNegocioException(
@@ -202,7 +220,6 @@ public class PagoService {
                 }
             }
             case YAPE_PLIN -> {
-                // Flujo Alternativo A2 (CUS-08): validar formato de número de operación y emisor
                 String op = request.getReferenciaOperacion() != null ? request.getReferenciaOperacion().trim() : "";
                 if (!PATRON_OPERACION_BILLETERA.matcher(op).matches()) {
                     throw new ReglaNegocioException(

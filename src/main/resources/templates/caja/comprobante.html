@@ -10,7 +10,7 @@
     <p class="eyebrow">Caja · Comprobante</p>
     <h1>Comprobante de pago</h1>
     <p><span th:text="${comprobante.tipo}">BOLETA</span> <strong th:text="${comprobante.numeroCompleto}">Número</strong></p>
-    <p>Fecha de emisión: <span th:text="${comprobante.fechaHoraEmision}"></span></p>
+    <p>Fecha de emisión: <span th:text="${#temporals.format(comprobante.fechaHoraEmision, 'dd/MM/yyyy HH:mm')}"></span></p>
     <p>Mesa: <span th:text="${comprobante.cuenta.mesa.numero}"></span></p>
     <div th:if="${comprobante.cliente != null}">
       <p>Cliente: <span th:text="${comprobante.cliente.nombreRazonSocial}"></span></p>
@@ -25,6 +25,20 @@
     <p>Subtotal: S/ <span th:text="${comprobante.subtotal}"></span></p>
     <p>IGV (18 %): S/ <span th:text="${comprobante.igv}"></span></p>
     <p class="total">Total: S/ <span th:text="${comprobante.total}"></span></p>
+    <div th:if="${comprobante.cuenta.pago != null}">
+      <p>Método de pago: <strong th:text="${comprobante.cuenta.pago.metodoPago}"></strong></p>
+      <p th:if="${comprobante.cuenta.pago.metodoPago.name() == 'EFECTIVO'}">
+        Recibido: S/ <span th:text="${comprobante.cuenta.pago.montoRecibido}"></span> ·
+        Vuelto: S/ <span th:text="${comprobante.cuenta.pago.calcularVuelto()}"></span>
+      </p>
+      <p th:if="${comprobante.cuenta.pago.referenciaOperacion != null}">
+        Referencia / Operación: <span th:text="${comprobante.cuenta.pago.referenciaOperacion}"></span>
+        <span th:if="${comprobante.cuenta.pago.nombreEmisor != null}" th:text="| · Emisor: ${comprobante.cuenta.pago.nombreEmisor}|"></span>
+      </p>
+      <p th:if="${comprobante.cuenta.pago.cajero != null}">
+        Atendido por: <span th:text="${comprobante.cuenta.pago.cajero.nombreCompleto}"></span>
+      </p>
+    </div>
   </article>
   <div class="actions no-print"><a class="button secondary" th:href="@{/caja}">Volver a caja</a><button type="button" id="imprimir">Imprimir comprobante</button></div>
 </main>

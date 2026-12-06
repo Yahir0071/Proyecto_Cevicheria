@@ -15,6 +15,8 @@ public interface ComprobanteRepository extends JpaRepository<Comprobante, Long> 
             SELECT c FROM Comprobante c
             JOIN FETCH c.cuenta cu
             JOIN FETCH cu.mesa
+            LEFT JOIN FETCH cu.pago p
+            LEFT JOIN FETCH p.cajero
             LEFT JOIN FETCH c.cliente
             WHERE c.idComprobante = :idComprobante
             """)

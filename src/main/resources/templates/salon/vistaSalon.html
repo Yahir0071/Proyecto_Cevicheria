@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{modulos/operacion :: head('Salón y pedidos')}"></head>
+<body>
+<header th:replace="~{modulos/operacion :: barra}"></header>
+<main class="wrap">
+  <header class="module-banner">
+    <div>
+      <p class="eyebrow">Operaciones · Salón</p>
+      <h1>Salón y pedidos</h1>
+      <p>Consulta el estado de las mesas, registra comandas a cocina y gestiona anulaciones.</p>
+    </div>
+    <a class="button secondary" th:href="@{/salon}">Actualizar salón</a>
+  </header>
+
+  <th:block th:replace="~{modulos/operacion :: alertas}"></th:block>
+
+  <!-- CUS-02: Mapa visual de mesas -->
+  <section aria-labelledby="mapa-mesas">
+    <h2 id="mapa-mesas">Mapa de mesas</h2>
+    <div class="mesa-grid">
+      <article class="card mesa-card"
+               th:each="mesa : ${mesas}"
+               th:classappend="${(mesa.estado.name() == 'OCUPADA' ? 'ocupada ' : '') + (idMesaSeleccionada != null and idMesaSeleccionada == mesa.idMesa ? 'seleccionada' : '')}">
+        <h3 th:text="|Mesa ${mesa.numero}|">Mesa 1</h3>
+        <p class="mesa-meta" th:text="|Capacidad: ${mesa.capacidad} personas|">Capacidad: 4</p>
+        <p class="badge"
+           th:classappend="${mesa.estado.name() == 'DISPONIBLE'} ? 'ready'"
+           th:text="${mesa.estado.name() == 'DISPONIBLE' ? 'Disponible' : 'Ocupada'}">Disponible</p>
+
+        <div class="actions card-actions">
+          <a class="button"
+             th:href="@{/salon(idMesa=${mesa.idMesa})}"
+             th:text="${idMesaSeleccionada != null and idMesaSeleccionada == mesa.idMesa ? 'Seleccionada' : 'Atender mesa'}">Atender mesa</a>
+          <form th:if="${mesa.estado.name() == 'DISPONIBLE'}" method="post"
+                th:action="@{/salon/mesa/{id}/abrir(id=${mesa.idMesa})}">
+            <button class="secondary" type="submit">Ocupar mesa</button>
+          </form>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <!-- Panel operativo de la mesa seleccionada -->
+  <div th:if="${idMesaSeleccionada != null}">
+    <section class="card" aria-labelledby="mesa-activa-titulo">
+      <div class="toolbar">
+        <div>
+          <p class="eyebrow">Mesa seleccionada</p>
+          <h2 id="mesa-activa-titulo"
+              th:each="m : ${mesas}"
+              th:if="${m.idMesa == idMesaSeleccionada}"
+              th:text="|Mesa ${m.numero} (${m.estado.name() == 'OCUPADA' ? 'Ocupada' : 'Disponible'})|">Mesa</h2>
+        </div>
+        <div class="actions">
+          <!-- Excepción E2 de CUS-03: liberar mesa si no tiene pedidos activos -->
+          <form th:if="${#lists.isEmpty(pedidosActivos)}" method="post"
+                th:action="@{/salon/mesa/{id}/liberar(id=${idMesaSeleccionada})}">
+            <button class="secondary" type="submit">Cancelar y liberar mesa</button>
+          </form>
+          <a class="button secondary" th:href="@{/salon}">Cerrar panel</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- CUS-03, CUS-04 y CUS-05: Registrar Pedido -->
+    <section aria-labelledby="registrar-comanda">
+      <h2 id="registrar-comanda">Registrar comanda</h2>
+
+      <div class="cat-tabs" role="tablist" aria-label="Filtrar carta por categoría">
+        <button type="button" class="secondary cat-tab active" data-categoria="todas">Todas</button>
+        <button type="button" class="secondary cat-tab"
+                th:each="cat : ${categorias}"
+                th:attr="data-categoria=${cat.idCategoria}"
+                th:text="${cat.nombre}">Categoría</button>
+      </div>
+
+      <form id="form-comanda" method="post" th:action="@{/pedidos/registrar}">
+        <input type="hidden" name="idMesa" th:value="${idMesaSeleccionada}">
+
+        <div class="grid">
+          <article class="card dish-card plato-item"
+                   th:each="plato, stat : ${platos}"
+                   th:attr="data-categoria=${plato.categoria.idCategoria}, data-precio=${plato.precioActual}">
+            <th:block th:replace="~{modulos/ilustracion-plato :: imagen(${plato.nombre})}"></th:block>
+            <header class="dish-heading">
+              <p class="eyebrow" th:text="${plato.categoria.nombre}">Categoría</p>
+              <h3 th:text="${plato.nombre}">Plato</h3>
+              <p class="mesa-meta" th:if="${plato.descripcion}" th:text="${plato.descripcion}"></p>
+              <p class="dish-price">S/ <span th:text="${plato.precioActual}">0.00</span></p>
+              <span class="badge"
+                    th:classappend="${plato.disponible} ? 'ready'"
+                    th:text="${plato.disponible ? 'Disponible' : 'Agotado en cocina'}">Disponible</span>
+            </header>
+
+            <input type="hidden" th:name="|items[${stat.index}].idPlato|" th:value="${plato.idPlato}">
+            <div class="field">
+              <label th:for="|cant-${plato.idPlato}|">Cantidad</label>
+              <input th:id="|cant-${plato.idPlato}|"
+                     class="qty-input"
+                     type="number"
+                     min="0"
+                     max="50"
+                     value="0"
+                     th:name="|items[${stat.index}].cantidad|">
+            </div>
+            <div class="field">
+              <label th:for="|ind-${plato.idPlato}|">Indicaciones de preparación</label>
+              <input th:id="|ind-${plato.idPlato}|"
+                     type="text"
+                     placeholder="Ej. sin culantro, ají aparte"
+                     th:name="|items[${stat.index}].indicaciones|">
+            </div>
+          </article>
+        </div>
+
+        <div class="card order-summary-bar">
+          <div>
+            <p style="margin:0;">Platos seleccionados: <strong id="resumen-cantidad">0</strong></p>
+            <p class="total">Importe parcial: S/ <span id="resumen-parcial">0.00</span></p>
+          </div>
+          <div class="actions">
+            <button type="reset" class="secondary" id="btn-limpiar-comanda">Limpiar selección</button>
+            <button type="submit">Confirmar y enviar comanda</button>
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <!-- Pedidos activos de la mesa + CUS-11 Anular Pedido -->
+    <section aria-labelledby="pedidos-mesa">
+      <h2 id="pedidos-mesa">Comandas activas de la mesa</h2>
+      <p th:if="${#lists.isEmpty(pedidosActivos)}">Esta mesa aún no tiene comandas enviadas.</p>
+
+      <div class="grid" th:unless="${#lists.isEmpty(pedidosActivos)}">
+        <article class="card" th:each="pedido : ${pedidosActivos}">
+          <h3 th:text="${pedido.numeroPedido}">PED-0001</h3>
+          <time th:datetime="${pedido.fechaHoraRegistro}"
+                th:text="${#temporals.format(pedido.fechaHoraRegistro, 'dd/MM HH:mm')}"></time>
+          <p class="badge"
+             th:classappend="${pedido.estado.name() == 'LISTO_PARA_SERVIR' or pedido.estado.name() == 'POR_COBRAR'} ? 'ready'"
+             th:text="${pedido.estado}">EN_PREPARACION</p>
+
+          <ul>
+            <li th:each="det : ${pedido.detalles}" th:classappend="${det.cantidadVigente == 0} ? 'item-anulado'">
+              <strong th:if="${det.cantidadVigente > 0}" th:text="|${det.cantidadVigente} × ${det.plato.nombre}|">1 × Ceviche</strong>
+              <strong th:if="${det.cantidadVigente == 0}" th:text="|${det.plato.nombre} (Anulado)|">Ceviche (Anulado)</strong>
+              <span th:if="${det.cantidadVigente > 0}">— S/ <span th:text="${det.importeVigente}">0.00</span></span>
+              <span th:if="${det.indicaciones}" th:text="| (${det.indicaciones})|"></span>
+
+              <!-- Anulación parcial por ítem -->
+              <details th:if="${det.cantidadVigente > 0 and (pedido.estado.name() == 'PENDIENTE' or pedido.estado.name() == 'EN_PREPARACION')}">
+                <summary>Anular ítem parcialmente</summary>
+                <form method="post" th:action="@{/pedidos/detalle/{id}/anular(id=${det.idDetallePedido})}">
+                  <input type="hidden" name="idMesa" th:value="${idMesaSeleccionada}">
+                  <div class="field">
+                    <label th:for="|anular-cant-${det.idDetallePedido}|">Cantidad a anular</label>
+                    <input th:id="|anular-cant-${det.idDetallePedido}|" type="number" name="cantidad"
+                           min="1" th:max="${det.cantidadVigente}" value="1" required>
+                  </div>
+                  <div class="field">
+                    <label th:for="|anular-tipo-det-${det.idDetallePedido}|">Motivo</label>
+                    <select th:id="|anular-tipo-det-${det.idDetallePedido}|" name="motivoTipo" required>
+                      <option value="Desistimiento del cliente">Desistimiento del cliente</option>
+                      <option value="Error de digitación en plato">Error de digitación en plato</option>
+                      <option value="Cambio de mesa">Cambio de mesa</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label th:for="|anular-just-det-${det.idDetallePedido}|">Justificación obligatoria</label>
+                    <input th:id="|anular-just-det-${det.idDetallePedido}|" type="text" name="justificacion" required>
+                  </div>
+                  <button class="danger" type="submit">Confirmar anulación parcial</button>
+                </form>
+              </details>
+            </li>
+          </ul>
+
+          <div class="actions card-actions">
+            <!-- Pasar a POR_COBRAR cuando cocina ya lo dejó listo -->
+            <form th:if="${pedido.estado.name() == 'LISTO_PARA_SERVIR'}" method="post"
+                  th:action="@{/pedidos/{id}/por-cobrar(id=${pedido.idPedido})}">
+              <input type="hidden" name="idMesa" th:value="${idMesaSeleccionada}">
+              <button type="submit">Solicitar cuenta (Por cobrar)</button>
+            </form>
+          </div>
+
+          <!-- CUS-11: Anulación total del pedido -->
+          <details th:if="${pedido.estado.name() == 'PENDIENTE' or pedido.estado.name() == 'EN_PREPARACION' or pedido.estado.name() == 'LISTO_PARA_SERVIR'}">
+            <summary>Anular pedido completo</summary>
+            <form method="post" th:action="@{/pedidos/{id}/anular(id=${pedido.idPedido})}">
+              <input type="hidden" name="idMesa" th:value="${idMesaSeleccionada}">
+              <div class="field">
+                <label th:for="|motivo-tipo-${pedido.idPedido}|">Motivo de anulación</label>
+                <select th:id="|motivo-tipo-${pedido.idPedido}|" name="motivoTipo" required>
+                  <option value="Desistimiento del cliente">Desistimiento del cliente</option>
+                  <option value="Error de digitación en plato">Error de digitación en plato</option>
+                  <option value="Cambio de mesa">Cambio de mesa</option>
+                </select>
+              </div>
+              <div class="field">
+                <label th:for="|justificacion-${pedido.idPedido}|">Justificación obligatoria</label>
+                <input th:id="|justificacion-${pedido.idPedido}|" type="text" name="justificacion"
+                       placeholder="Explique brevemente el motivo" required>
+              </div>
+              <button class="danger" type="submit">Confirmar anulación</button>
+            </form>
+          </details>
+        </article>
+      </div>
+    </section>
+  </div>
+</main>
+<script th:src="@{/js/salon.js}" defer></script>
+</body>
+</html>

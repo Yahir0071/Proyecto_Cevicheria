@@ -1,4 +1,4 @@
-package pe.edu.utp.Cevicheria_GP.service;
+package pe.edu.utp.Cevicheria_GP.service.impl;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -12,6 +12,7 @@ import pe.edu.utp.Cevicheria_GP.model.enums.EstadoMesa;
 import pe.edu.utp.Cevicheria_GP.model.enums.EstadoPedido;
 import pe.edu.utp.Cevicheria_GP.model.enums.EstadoPreparacion;
 import pe.edu.utp.Cevicheria_GP.repository.*;
+import pe.edu.utp.Cevicheria_GP.service.IPedidoService;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -24,7 +25,7 @@ import java.util.UUID;
  */
 @Service
 @RequiredArgsConstructor
-public class PedidoService implements IPedidoService {
+public class PedidoServiceImpl implements IPedidoService {
 
     private static final Set<EstadoPedido> ESTADOS_ACTIVOS = Set.of(
             EstadoPedido.PENDIENTE,
@@ -74,9 +75,6 @@ public class PedidoService implements IPedidoService {
         return mesa;
     }
 
-    /**
-     * Excepción E2 de CUS-03: permite descartar/liberar una mesa recién ocupada que aún no tiene pedidos vigentes.
-     */
     @Override
     @Transactional
     public Mesa liberarMesaSiVacia(Long idMesa) {
@@ -107,7 +105,6 @@ public class PedidoService implements IPedidoService {
             throw new ReglaNegocioException("La comanda debe contener al menos un plato.");
         }
 
-        // Permitir formularios que envían platos con cantidad 0/vacía, rechazando negativos
         for (ItemPedidoRequest item : request.getItems()) {
             if (item != null && item.getCantidad() != null && item.getCantidad() < 0) {
                 throw new ReglaNegocioException("La cantidad de un plato no puede ser negativa.");
@@ -131,7 +128,6 @@ public class PedidoService implements IPedidoService {
                 .findFirstByMesaIdMesaAndEstadoOrderByFechaHoraAperturaDesc(mesa.getIdMesa(), EstadoCuenta.ABIERTA)
                 .orElseThrow(() -> new ReglaNegocioException("No se encontró una cuenta abierta para la mesa."));
 
-        // Correlativo temporal único antes de asignar el correlativo basado en la secuencia IDENTITY de BD
         String numeroTemporal = "TMP-" + UUID.randomUUID().toString().substring(0, 12).toUpperCase();
 
         Pedido pedido = Pedido.builder()
@@ -143,13 +139,11 @@ public class PedidoService implements IPedidoService {
                 .estado(EstadoPedido.EN_PREPARACION)
                 .build();
 
-        // CUS-04: Verificar disponibilidad de todos los platos antes de persistir
         for (ItemPedidoRequest item : itemsValidos) {
             Plato plato = platoRepository.findById(item.getIdPlato())
                     .orElseThrow(() -> new ReglaNegocioException("Uno de los platos seleccionados no existe."));
 
-            // Excepción E1 (CUS-04): Plato agotado o inactivo
-            if (!plato.estaDisponibleParaVenta()) {
+            if (!plato.estaDisponibleParaVenta() || !Boolean.TRUE.equals(plato.getCategoria().getActivo())) {
                 throw new ReglaNegocioException(
                         "Plato agotado o no disponible en cocina: " + plato.getNombre()
                                 + ". Retire el ítem o consulte un reemplazo con el cliente.");
@@ -168,7 +162,6 @@ public class PedidoService implements IPedidoService {
             pedido.agregarDetalle(detalle);
         }
 
-        // Persistencia atómica cabecera + detalles en cascada; correlativo sin colisiones basado en idPedido
         Pedido guardado = pedidoRepository.saveAndFlush(pedido);
         guardado.setNumeroPedido(String.format("PED-%04d", guardado.getIdPedido()));
         return pedidoRepository.save(guardado);
@@ -178,7 +171,6 @@ public class PedidoService implements IPedidoService {
     @Transactional(readOnly = true)
     public List<Pedido> listarPedidosActivosDeMesa(Long idMesa) {
         List<Pedido> pedidos = pedidoRepository.findByMesaYEstadosConDetalles(idMesa, ESTADOS_ACTIVOS);
-        // Inicializar anulaciones dentro de la transacción para evitar LazyInitializationException en Thymeleaf
         for (Pedido p : pedidos) {
             for (DetallePedido d : p.getDetalles()) {
                 d.getAnulaciones().size();
@@ -212,7 +204,6 @@ public class PedidoService implements IPedidoService {
         Pedido pedido = pedidoRepository.findById(idPedido)
                 .orElseThrow(() -> new ReglaNegocioException("El pedido indicado no existe."));
 
-        // Excepción E1 (CUS-11): Bloqueo si cocina ya finalizó la preparación
         if (!ESTADOS_ANULABLES.contains(pedido.getEstado())) {
             throw new ReglaNegocioException(
                     "Acción no permitida: el pedido ya ha sido elaborado por cocina o cerrado. "
@@ -283,7 +274,6 @@ public class PedidoService implements IPedidoService {
                 .motivo(motivo.trim())
                 .build());
 
-        // Mantener sincronizada la colección en memoria dentro de la misma transacción
         detalle.getAnulaciones().add(anulacion);
 
         if (cantidadAnular == vigente) {

@@ -14,7 +14,7 @@ import pe.edu.utp.Cevicheria_GP.model.entity.Comprobante;
 import pe.edu.utp.Cevicheria_GP.model.enums.MetodoPago;
 import pe.edu.utp.Cevicheria_GP.model.enums.TipoComprobante;
 import pe.edu.utp.Cevicheria_GP.model.enums.TipoDocumento;
-import pe.edu.utp.Cevicheria_GP.service.PagoService;
+import pe.edu.utp.Cevicheria_GP.service.IPagoService;
 
 /**
  * Controlador de Caja, Cobros y Comprobantes (CUS-07, CUS-08 y CUS-09).
@@ -24,7 +24,7 @@ import pe.edu.utp.Cevicheria_GP.service.PagoService;
 @RequiredArgsConstructor
 public class PagoController {
 
-    private final PagoService pagoService;
+    private final IPagoService pagoService;
 
     @GetMapping("/caja")
     public String vistaCaja(

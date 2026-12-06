@@ -24,10 +24,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 @SpringBootTest
 class SinOpenInViewTests {
 
-    @Autowired private AccesoService accesoService;
+    @Autowired private IAccesoService accesoService;
     @Autowired private IPedidoService pedidoService;
-    @Autowired private CocinaService cocinaService;
-    @Autowired private PagoService pagoService;
+    @Autowired private ICocinaService cocinaService;
+    @Autowired private IPagoService pagoService;
 
     @Autowired private RolRepository rolRepository;
     @Autowired private UsuarioRepository usuarioRepository;

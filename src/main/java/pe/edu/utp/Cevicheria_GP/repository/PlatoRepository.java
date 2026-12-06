@@ -7,6 +7,7 @@ import java.util.List;
 
 public interface PlatoRepository extends JpaRepository<Plato, Long> {
     List<Plato> findByActivoTrueOrderByCategoriaIdCategoriaAscNombreAsc();
+    List<Plato> findByActivoTrueAndCategoriaActivoTrueOrderByCategoriaIdCategoriaAscNombreAsc();
     List<Plato> findByCategoriaIdCategoriaAndActivoTrueOrderByNombreAsc(Long idCategoria);
     List<Plato> findByActivoTrueAndDisponibleTrueOrderByNombreAsc();
 }

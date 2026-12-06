@@ -11,7 +11,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import pe.edu.utp.Cevicheria_GP.config.SessionConstants;
 import pe.edu.utp.Cevicheria_GP.exception.ReglaNegocioException;
 import pe.edu.utp.Cevicheria_GP.model.entity.Usuario;
-import pe.edu.utp.Cevicheria_GP.service.AccesoService;
+import pe.edu.utp.Cevicheria_GP.service.IAccesoService;
 
 /**
  * Controlador de Acceso y Autenticación (CUS-01 - /auth/**).
@@ -20,7 +20,7 @@ import pe.edu.utp.Cevicheria_GP.service.AccesoService;
 @RequiredArgsConstructor
 public class AccesoController {
 
-    private final AccesoService accesoService;
+    private final IAccesoService accesoService;
 
     @GetMapping("/")
     public String inicio(HttpSession session) {

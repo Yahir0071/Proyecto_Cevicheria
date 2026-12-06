@@ -1,4 +1,4 @@
-package pe.edu.utp.Cevicheria_GP.service;
+package pe.edu.utp.Cevicheria_GP.service.impl;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -7,17 +7,19 @@ import org.springframework.transaction.annotation.Transactional;
 import pe.edu.utp.Cevicheria_GP.exception.ReglaNegocioException;
 import pe.edu.utp.Cevicheria_GP.model.entity.Usuario;
 import pe.edu.utp.Cevicheria_GP.repository.UsuarioRepository;
+import pe.edu.utp.Cevicheria_GP.service.IAccesoService;
 
 /**
- * CUS-01: Autenticar Usuario.
+ * Implementación de IAccesoService (CUS-01: Autenticar Usuario).
  */
 @Service
 @RequiredArgsConstructor
-public class AccesoService {
+public class AccesoServiceImpl implements IAccesoService {
 
     private final UsuarioRepository usuarioRepository;
     private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
+    @Override
     @Transactional(readOnly = true)
     public Usuario autenticar(String nombreUsuario, String clavePlana) {
         if (nombreUsuario == null || nombreUsuario.isBlank() || clavePlana == null || clavePlana.isBlank()) {
@@ -34,10 +36,12 @@ public class AccesoService {
         return usuario;
     }
 
+    @Override
     public String codificarClave(String clavePlana) {
         return passwordEncoder.encode(clavePlana);
     }
 
+    @Override
     public String rutaInicioPorRol(String nombreRol) {
         if (nombreRol == null) {
             return "/auth/login";

@@ -1,4 +1,4 @@
-package pe.edu.utp.Cevicheria_GP.service;
+package pe.edu.utp.Cevicheria_GP.service.impl;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -12,16 +12,17 @@ import pe.edu.utp.Cevicheria_GP.model.enums.EstadoPreparacion;
 import pe.edu.utp.Cevicheria_GP.repository.AnulacionRepository;
 import pe.edu.utp.Cevicheria_GP.repository.DetallePedidoRepository;
 import pe.edu.utp.Cevicheria_GP.repository.PedidoRepository;
+import pe.edu.utp.Cevicheria_GP.service.ICocinaService;
 
 import java.util.List;
 import java.util.Set;
 
 /**
- * CUS-06: Actualizar Estado de Preparación (Monitor de Cocina).
+ * Implementación de ICocinaService (CUS-06: Monitor de Cocina).
  */
 @Service
 @RequiredArgsConstructor
-public class CocinaService {
+public class CocinaServiceImpl implements ICocinaService {
 
     private static final Set<EstadoPedido> ESTADOS_COCINA = Set.of(
             EstadoPedido.PENDIENTE,
@@ -32,6 +33,7 @@ public class CocinaService {
     private final DetallePedidoRepository detallePedidoRepository;
     private final AnulacionRepository anulacionRepository;
 
+    @Override
     @Transactional(readOnly = true)
     public List<Pedido> listarComandasActivas() {
         List<Pedido> comandas = pedidoRepository.findByEstadoInConDetalles(ESTADOS_COCINA);
@@ -39,6 +41,7 @@ public class CocinaService {
         return comandas;
     }
 
+    @Override
     @Transactional(readOnly = true)
     public List<Pedido> listarComandasListas() {
         List<Pedido> listas = pedidoRepository.findByEstadoInConDetalles(Set.of(EstadoPedido.LISTO_PARA_SERVIR));
@@ -46,11 +49,13 @@ public class CocinaService {
         return listas;
     }
 
+    @Override
     @Transactional(readOnly = true)
     public List<Anulacion> listarAnulacionesRecientes() {
         return anulacionRepository.findAllConRelacionesOrderByFechaHoraDesc();
     }
 
+    @Override
     @Transactional
     public Pedido iniciarPreparacion(Long idPedido) {
         Pedido pedido = pedidoRepository.findById(idPedido)
@@ -70,6 +75,7 @@ public class CocinaService {
         return pedidoRepository.save(pedido);
     }
 
+    @Override
     @Transactional
     public Pedido marcarListoParaServir(Long idPedido) {
         Pedido pedido = pedidoRepository.findById(idPedido)
@@ -90,6 +96,7 @@ public class CocinaService {
         return pedidoRepository.save(pedido);
     }
 
+    @Override
     @Transactional
     public Pedido marcarPorCobrar(Long idPedido) {
         Pedido pedido = pedidoRepository.findById(idPedido)

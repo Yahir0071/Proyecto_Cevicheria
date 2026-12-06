@@ -8,7 +8,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import pe.edu.utp.Cevicheria_GP.exception.ReglaNegocioException;
 import pe.edu.utp.Cevicheria_GP.model.entity.Categoria;
 import pe.edu.utp.Cevicheria_GP.model.entity.Plato;
-import pe.edu.utp.Cevicheria_GP.service.CartaService;
+import pe.edu.utp.Cevicheria_GP.service.ICartaService;
 
 import java.math.BigDecimal;
 
@@ -20,7 +20,7 @@ import java.math.BigDecimal;
 @RequiredArgsConstructor
 public class CartaController {
 
-    private final CartaService cartaService;
+    private final ICartaService cartaService;
 
     @GetMapping
     public String vistaCarta(Model model) {

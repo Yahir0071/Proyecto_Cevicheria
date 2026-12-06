@@ -8,8 +8,8 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import pe.edu.utp.Cevicheria_GP.exception.ReglaNegocioException;
 import pe.edu.utp.Cevicheria_GP.model.entity.Pedido;
 import pe.edu.utp.Cevicheria_GP.model.entity.Plato;
-import pe.edu.utp.Cevicheria_GP.service.CartaService;
-import pe.edu.utp.Cevicheria_GP.service.CocinaService;
+import pe.edu.utp.Cevicheria_GP.service.ICartaService;
+import pe.edu.utp.Cevicheria_GP.service.ICocinaService;
 
 /**
  * Controlador de Monitor de Cocina (CUS-06 + CRC 3.7.3 disponibilidad de platos - /cocina/**).
@@ -19,8 +19,8 @@ import pe.edu.utp.Cevicheria_GP.service.CocinaService;
 @RequiredArgsConstructor
 public class CocinaController {
 
-    private final CocinaService cocinaService;
-    private final CartaService cartaService;
+    private final ICocinaService cocinaService;
+    private final ICartaService cartaService;
 
     @GetMapping
     public String vistaCocina(Model model) {

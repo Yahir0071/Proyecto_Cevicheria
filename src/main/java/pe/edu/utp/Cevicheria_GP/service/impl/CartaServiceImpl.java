@@ -1,4 +1,4 @@
-package pe.edu.utp.Cevicheria_GP.service;
+package pe.edu.utp.Cevicheria_GP.service.impl;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -8,30 +8,34 @@ import pe.edu.utp.Cevicheria_GP.model.entity.Categoria;
 import pe.edu.utp.Cevicheria_GP.model.entity.Plato;
 import pe.edu.utp.Cevicheria_GP.repository.CategoriaRepository;
 import pe.edu.utp.Cevicheria_GP.repository.PlatoRepository;
+import pe.edu.utp.Cevicheria_GP.service.ICartaService;
 
 import java.math.BigDecimal;
 import java.util.List;
 
 /**
- * CUS-10: Gestionar Carta de Platos y Categorías (Tarjetas CRC 3.7.5, 3.7.7 y 3.7.8).
+ * Implementación de ICartaService (CUS-10: Carta de Platos y Categorías).
  */
 @Service
 @RequiredArgsConstructor
-public class CartaService {
+public class CartaServiceImpl implements ICartaService {
 
     private final CategoriaRepository categoriaRepository;
     private final PlatoRepository platoRepository;
 
+    @Override
     @Transactional(readOnly = true)
     public List<Categoria> listarCategoriasActivas() {
         return categoriaRepository.findByActivoTrueOrderByNombreAsc();
     }
 
+    @Override
     @Transactional(readOnly = true)
     public List<Categoria> listarTodasLasCategorias() {
         return categoriaRepository.findAll();
     }
 
+    @Override
     @Transactional
     public Categoria guardarCategoria(Long idCategoria, String nombre, String descripcion, boolean activo) {
         if (nombre == null || nombre.isBlank()) {
@@ -56,6 +60,7 @@ public class CartaService {
         return categoriaRepository.save(categoria);
     }
 
+    @Override
     @Transactional
     public Categoria cambiarEstadoCategoria(Long idCategoria, boolean activo) {
         Categoria categoria = categoriaRepository.findById(idCategoria)
@@ -64,16 +69,20 @@ public class CartaService {
         return categoriaRepository.save(categoria);
     }
 
+    @Override
     @Transactional(readOnly = true)
     public List<Plato> listarTodosLosPlatos() {
         return platoRepository.findAll();
     }
 
+    @Override
     @Transactional(readOnly = true)
     public List<Plato> listarPlatosActivos() {
-        return platoRepository.findByActivoTrueOrderByCategoriaIdCategoriaAscNombreAsc();
+        // Excluye también platos cuya categoría fue desactivada
+        return platoRepository.findByActivoTrueAndCategoriaActivoTrueOrderByCategoriaIdCategoriaAscNombreAsc();
     }
 
+    @Override
     @Transactional
     public Plato guardarPlato(Long idPlato, Long idCategoria, String nombre, String descripcion,
                               BigDecimal precioActual, String imagenUrl, boolean disponible, boolean activo) {
@@ -106,6 +115,7 @@ public class CartaService {
         return platoRepository.save(plato);
     }
 
+    @Override
     @Transactional
     public Plato cambiarDisponibilidad(Long idPlato, boolean disponible) {
         Plato plato = platoRepository.findById(idPlato)
@@ -114,6 +124,7 @@ public class CartaService {
         return platoRepository.save(plato);
     }
 
+    @Override
     @Transactional
     public Plato cambiarEstadoActivo(Long idPlato, boolean activo) {
         Plato plato = platoRepository.findById(idPlato)
